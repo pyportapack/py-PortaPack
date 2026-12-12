@@ -19,7 +19,7 @@
 #   3. mutex della cartella ("WPP!<percorso>"): se un menu e' gia' aperto
 #      dalla stessa cartella lo si porta in primo piano e si esce;
 #   4. cartelle della suite (InitializeEnvironment); se il menu non esiste si
-#      sceglie un modello per lingua (frmFirstChoice);
+#      sceglie un modello per lingua (frmFirstChoice); poi lo splash;
 #   5. lingua, caricamento del menu, dati del vecchio XML nell'INI, backup;
 #   6. finestra, tray, recenti, autorun.
 #  All'uscita: recenti e menu salvati, autorun "alla chiusura".
@@ -93,10 +93,12 @@ def default_root() -> str:
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def build_context(root_dir: str, first_instance: bool = True, choose_template=None) -> AppContext:
+def build_context(root_dir: str, first_instance: bool = True, choose_template=None,
+                  before_load=None) -> AppContext:
     """Passi 4 e 5 dell'avvio, senza interfaccia (usato anche dai test).
 
     choose_template(modelli) -> codice lingua o None: frmFirstChoice.
+    before_load(): dopo la scelta del modello e prima del caricamento (splash).
     """
     layout = detect_layout(root_dir)
     errors = initialize_environment(layout)
@@ -109,6 +111,8 @@ def build_context(root_dir: str, first_instance: bool = True, choose_template=No
                 shutil.copyfile(templates[code], layout.menu_file)
                 options.culture = code
                 options.automatic_culture = False
+    if before_load is not None:
+        before_load()
     lang = Language.for_layout(layout, options)
     options.previous_culture = lang.culture
     doc = load_menu(layout.menu_file, root_dir)
@@ -143,21 +147,28 @@ def main(argv: list[str] | None = None) -> int:
         winapi.activate_window('py-PortaPack')
         return 0
 
-    from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
+    from PySide6.QtWidgets import QApplication, QMessageBox
     app = QApplication(sys.argv[:1])
     app.setApplicationName('py-PortaPack')
     app.setQuitOnLastWindowClosed(False)
 
-    def choose(templates: dict[str, str]) -> str | None:
-        names = [os.path.basename(p) for p in templates.values()]
-        name, ok = QInputDialog.getItem(None, 'py-PortaPack', 'Menu:', names, 0, False)
-        if not ok:
-            return None
-        return next(code for code, p in templates.items() if os.path.basename(p) == name)
+    from .ui.startup import SplashScreen, choose_template
+    splash = SplashScreen()
 
-    ctx = build_context(root, first, choose)
+    def show_splash() -> None:
+        # Il caricamento blocca il ciclo degli eventi: la dissolvenza si fa qui.
+        import time
+        splash.start()
+        for _step in range(40):
+            app.processEvents()
+            if splash.windowOpacity() >= 1.0:
+                break
+            time.sleep(0.015)
+
+    ctx = build_context(root, first, choose_template, show_splash)
     from .ui.main_window import MainWindow
     window = MainWindow(ctx)
+    window.splash = splash
     app.commitDataRequest.connect(lambda manager: ctx.shutdown())
     for err in ctx.errors:
         QMessageBox.warning(window, window.windowTitle(), err)
@@ -165,6 +176,8 @@ def main(argv: list[str] | None = None) -> int:
     if o.start_up_show_panel or not o.active_tray_icon:
         window.show()
     ctx.startup()
+    if not window.isVisible():          # avvio nella tray: frmMain_Activated non arriva
+        window.close_splash()
     if not first:
         window.show_notice('MSG_SECOND_ISTANCE')
     code = app.exec()

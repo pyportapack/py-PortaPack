@@ -37,13 +37,25 @@
 #     non ci sono ancora;
 #   - oltre alle finestre Proprieta' il nome si cambia anche con F2
 #     direttamente nell'albero;
-#   - "Sposta elementi" usa anche il trascinamento nell'albero.
+#   - "Sposta elementi" usa anche il trascinamento nell'albero;
+#   - un file o una cartella trascinati da Esplora risorse su una categoria
+#     diventano una voce (InstallThisElement: cartella -> InstallFolder,
+#     altro -> InstallGenericFile); .exe e .bat finiscono anch'essi in
+#     InstallGenericFile finche' la procedura guidata dei portatili non c'e'
+#     (M5), e gli .zip danno un avviso (installazione dei pacchetti, M5).
+#
+#  Aggancio ai bordi (SnappedForm): a fine spostamento o ridimensionamento
+#  (WM_EXITSIZEMOVE, l'originale usava WM_NCLBUTTONDOWN + WM_NCMOUSEMOVE),
+#  con DockEnabled e DockBorderPercentage dell'INI; il calcolo e' in
+#  ui/startup.py (dock_position).
 #
 # ------------------------------------------------------------------------------
 """MainWindow: la finestra del menu con l'albero, la ricerca e l'icona nella tray."""
 
 from __future__ import annotations
 
+import ctypes
+import ctypes.wintypes
 import getpass
 import ntpath
 import os
@@ -68,6 +80,7 @@ from ..shell import winapi
 from ..shell.launch import ShellError
 from .icons import IconProvider, app_icon
 from .properties import CategoryDialog, GroupDialog, ProgramDialog
+from .startup import dock_position
 
 if TYPE_CHECKING:                       # pragma: no cover
     from ..app import AppContext
@@ -75,6 +88,9 @@ if TYPE_CHECKING:                       # pragma: no cover
 FORM = 'frmMain'
 ROLE = Qt.ItemDataRole.UserRole
 SEPARATOR_TEXT = '─' * 12
+WM_EXITSIZEMOVE = 0x0232
+PACKAGE_EXTENSIONS = ('.zip',)
+PORTABLE_EXTENSIONS = ('.exe', '.bat')
 HOME_URL = 'https://github.com/pyportapack/py-PortaPack'
 
 
@@ -89,6 +105,62 @@ def count_components(root: MenuNode) -> tuple[int, int]:
     return programs, categories
 
 
+class MenuTree(QTreeWidget):
+    """TreeViewEx: spostamenti interni piu' i file trascinati da Esplora risorse.
+
+    m_DragOverFromExplorer: si accetta solo sopra una categoria, che viene
+    selezionata; m_Tree_DragDrop: un solo file o cartella esistente, Ctrl
+    (KeyState 8) = modalita' alternativa.
+    """
+
+    def __init__(self, on_files_dropped, parent=None):
+        super().__init__(parent)
+        self.on_files_dropped = on_files_dropped
+
+    def _external(self, event) -> bool:
+        return event.source() is not self and event.mimeData().hasUrls()
+
+    def _category_at(self, event) -> QTreeWidgetItem | None:
+        item = self.itemAt(event.position().toPoint())
+        if item is not None and isinstance(item.data(0, ROLE), MenuNode):
+            return item
+        return None
+
+    def dragEnterEvent(self, event) -> None:
+        if self._external(event):
+            event.acceptProposedAction()
+            return
+        super().dragEnterEvent(event)
+
+    def dragMoveEvent(self, event) -> None:
+        if self._external(event):
+            item = self._category_at(event)
+            if item is None:
+                event.ignore()
+                return
+            self.setCurrentItem(item)
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
+            return
+        super().dragMoveEvent(event)
+
+    def dropEvent(self, event) -> None:
+        if self._external(event):
+            item = self._category_at(event)
+            if item is None:
+                event.ignore()
+                return
+            self.setCurrentItem(item)
+            paths = [u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()]
+            ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
+            # BeginInvoke: Esplora risorse non resta bloccato durante la finestra.
+            QTimer.singleShot(0, lambda: self.on_files_dropped(paths, ctrl))
+            return
+        super().dropEvent(event)
+
+
 class MainWindow(QMainWindow):
     """frmMain."""
 
@@ -101,6 +173,9 @@ class MainWindow(QMainWindow):
         self.icons = IconProvider(ctx.layout.root_dir)
         self.clipboard: tuple[str, MenuComponent] | None = None
         self.quitting = False
+        self.splash = None                  # Globals.SplashForm
+        self.dock_enabled = False
+        self.dock_border_percentage = 10
 
         ctx.shell.message = self.show_message
         ctx.shell.notify = self.show_notice
@@ -142,9 +217,10 @@ class MainWindow(QMainWindow):
     # Scheda Lista
     # ------------------------------------------------------------------
     def _build_tree_tab(self) -> None:
-        self.tree = QTreeWidget()
+        self.tree = MenuTree(self.files_dropped)
         self.tree.setHeaderHidden(True)
         self.tree.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.tree.setAcceptDrops(True)
         self.tree.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.setEditTriggers(QAbstractItemView.EditTrigger.EditKeyPressed)
@@ -388,6 +464,38 @@ class MainWindow(QMainWindow):
         programs, _categories = count_components(self.root)
         group = MenuGroupSoftware(f'New Group {programs + 1}')
         self._add_leaf(group, GroupDialog(self.ctx, group, self))
+
+    # ------------------------------------------------------------------
+    # File trascinati da Esplora risorse (InstallThisElement)
+    # ------------------------------------------------------------------
+    def files_dropped(self, paths: list[str], alternate: bool) -> None:
+        """m_Tree_DragDrop."""
+        if len(paths) == 1 and os.path.exists(paths[0]):
+            self.activateWindow()
+            self.install_this_element(os.path.normpath(paths[0]), alternate)
+        else:
+            self.show_notice('MSG_MULTI_DRAG_NOT_ALLOWED')
+
+    def install_this_element(self, path: str, alternate: bool = False) -> None:
+        """InstallThisElement: cartella, pacchetto, portatile o file qualsiasi."""
+        if os.path.isdir(path):
+            self.install_link(path, folder_mode=True)
+            return
+        ext = os.path.splitext(path)[1].lower()
+        if not alternate and ext in PACKAGE_EXTENSIONS:
+            # Provvisorio: XInstaller arriva con M5.
+            self.warn(self.t('tsmInstallSoftware', 'Install software') + '\n\n'
+                      + 'Installazione dei pacchetti non ancora disponibile (M5).\n'
+                      'Package installation is not available yet (M5).')
+            return
+        # .exe e .bat: InstallPortable (procedura guidata) arriva con M5.
+        self.install_link(path, folder_mode=False)
+
+    def install_link(self, path: str, folder_mode: bool) -> None:
+        """InstallFolder / InstallGenericFile: nome = nome del file, collegamento relativo."""
+        item = MenuItem(ntpath.basename(path))
+        item.link = self.ctx.layout.absolute_to_relative(path)
+        self._add_leaf(item, ProgramDialog(self.ctx, item, self.root, folder_mode, self))
 
     def edit_properties(self, comp: MenuComponent) -> bool:
         """EditProperty: la finestra lavora su una copia, OK la riporta nella voce."""
@@ -878,6 +986,8 @@ class MainWindow(QMainWindow):
         self.ctx.mru.max_size = o.mru_number
         self.rebuild_tray_mru()
         self.tray.setVisible(o.active_tray_icon)
+        self.dock_enabled = o.dock_enabled
+        self.dock_border_percentage = max(0, min(40, o.dock_border_percentage))
 
     def restore_layout(self) -> None:
         """COptions.RestoreLayout: posizione, dimensione dell'area interna, carattere."""
@@ -910,8 +1020,33 @@ class MainWindow(QMainWindow):
         self.raise_()
         self.activateWindow()
 
+    def close_splash(self) -> None:
+        """frmMain_Activated: lo splash si chiude sfumando."""
+        if self.splash is not None:
+            self.splash.close_fading()
+            self.splash = None
+
+    def try_to_dock(self) -> None:
+        """SnappedForm.TryToDock."""
+        if not self.dock_enabled or self.isMaximized():
+            return
+        screen = self.screen() or QApplication.primaryScreen()
+        pos = dock_position(self.frameGeometry(), screen.availableGeometry(),
+                            self.dock_border_percentage)
+        if pos is not None:
+            self.move(*pos)
+
+    def nativeEvent(self, event_type, message):
+        if event_type == b'windows_generic_MSG' and self.dock_enabled:
+            msg = ctypes.wintypes.MSG.from_address(int(message))
+            if msg.message == WM_EXITSIZEMOVE:
+                QTimer.singleShot(0, self.try_to_dock)
+        return super().nativeEvent(event_type, message)
+
     def changeEvent(self, event) -> None:
         if event.type() == QEvent.Type.ActivationChange:
+            if self.isActiveWindow():
+                self.close_splash()
             # frmMain_Activated / Deactivate: trasparenza solo se sempre in primo piano.
             if self.isActiveWindow() or not self.options.main_on_top:
                 self.setWindowOpacity(1.0)
