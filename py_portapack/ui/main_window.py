@@ -31,10 +31,19 @@
 #   - la casella di ricerca si svuota quando prende il fuoco; con la ricerca
 #     automatica il pulsante Cerca e' nascosto e si cerca mentre si scrive.
 #
+#  "Installa Software..." (tsmInstallSoftware, solo su una categoria) e gli
+#  .zip trascinati: shell/installer.py estrae il pacchetto, poi le voci vanno
+#  nella categoria (AddInstalledElementToTree: se c'e' gia' una voce con lo
+#  stesso collegamento e parametri, o con lo stesso nome, si aggiorna solo
+#  l'icona). La categoria e' quella di [Group] dell'INI del launcher se c'e'
+#  (PIANO §8.10, creata in radice se manca), altrimenti quella scelta.
+#
 #  Differenze provvisorie (fasi successive del piano):
-#   - Opzioni (M3), aggiornamenti (M5), installazione ed esportazione di
-#     software (M4), hotkey, collegamenti sul desktop e associazioni (M4)
-#     non ci sono ancora;
+#   - Opzioni (M3), aggiornamenti (M5), esportazione e rimozione di
+#     software (M5), hotkey, collegamenti sul desktop e associazioni (M4)
+#     non ci sono ancora; la procedura guidata dei portatili (.exe,
+#     frmWizardImportApp) nemmeno: l'.exe diventa una voce normale;
+#   - la voce gia' presente non si cerca per WppURL (upgrades.ini, M5);
 #   - oltre alle finestre Proprieta' il nome si cambia anche con F2
 #     direttamente nell'albero;
 #   - "Sposta elementi" usa anche il trascinamento nell'albero;
@@ -42,7 +51,7 @@
 #     diventano una voce (InstallThisElement: cartella -> InstallFolder,
 #     altro -> InstallGenericFile); .exe e .bat finiscono anch'essi in
 #     InstallGenericFile finche' la procedura guidata dei portatili non c'e'
-#     (M5), e gli .zip danno un avviso (installazione dei pacchetti, M5).
+#     (M5); gli .zip si installano (con Ctrl diventano una voce normale).
 #
 #  Aggancio ai bordi (SnappedForm): a fine spostamento o ridimensionamento
 #  (WM_EXITSIZEMOVE, l'originale usava WM_NCLBUTTONDOWN + WM_NCMOUSEMOVE),
@@ -60,13 +69,14 @@ import getpass
 import ntpath
 import os
 import platform
+import zipfile
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QCursor, QFont, QIcon, QKeySequence
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox,
-                               QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
-                               QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton,
+                               QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
+                               QLineEdit, QMainWindow, QMenu, QMessageBox, QProgressDialog, QPushButton,
                                QSystemTrayIcon, QTableWidget, QTableWidgetItem, QTabWidget,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -77,6 +87,7 @@ from ..model.menu_xml import save_menu
 from ..model.options import ACTION_CLICK_SHOW_MENU, ACTION_CLICK_SHOW_WINDOW
 from ..model.search import search_items
 from ..shell import winapi
+from ..shell import installer
 from ..shell.launch import ShellError
 from .icons import IconProvider, app_icon
 from .properties import CategoryDialog, GroupDialog, ProgramDialog
@@ -173,6 +184,7 @@ class MainWindow(QMainWindow):
         self.icons = IconProvider(ctx.layout.root_dir)
         self.clipboard: tuple[str, MenuComponent] | None = None
         self.quitting = False
+        self.last_install_folder = ''
         self.splash = None                  # Globals.SplashForm
         self.dock_enabled = False
         self.dock_border_percentage = 10
@@ -239,6 +251,8 @@ class MainWindow(QMainWindow):
                                       self.open_selected_folder, m)
         m.addSeparator()
         self.action('tsmSaveList', 'Save list', self.save_list_clicked, m)
+        self.act_install = self.action('tsmInstallSoftware', 'Install Software...',
+                                       self.install_software, m)
         m.addSeparator()
         edit = m.addMenu(self.t('tsmEditSubMenu', 'Edit'))
         self.act_copy = self.action('tsmCopyElement', 'Copy', self.copy_selected, edit,
@@ -356,6 +370,7 @@ class MainWindow(QMainWindow):
         self.act_add_sep.setEnabled(comp is not None)
         self.act_delete.setEnabled(comp is not None)
         self.act_add_group.setEnabled(isinstance(comp, MenuNode))
+        self.act_install.setEnabled(isinstance(comp, MenuNode))
         self.act_property.setEnabled(comp is not None and not isinstance(comp, MenuSeparator))
 
     def show_tree_menu(self, pos: QPoint) -> None:
@@ -483,13 +498,154 @@ class MainWindow(QMainWindow):
             return
         ext = os.path.splitext(path)[1].lower()
         if not alternate and ext in PACKAGE_EXTENSIONS:
-            # Provvisorio: XInstaller arriva con M5.
-            self.warn(self.t('tsmInstallSoftware', 'Install software') + '\n\n'
-                      + 'Installazione dei pacchetti non ancora disponibile (M5).\n'
-                      'Package installation is not available yet (M5).')
+            try:
+                same = installer.same_package_exists(path, self.ctx.layout)
+            except (OSError, zipfile.BadZipFile):
+                same = False            # l'errore lo da' l'installazione
+            if same and QMessageBox.question(
+                    self, self.act_install.text(),
+                    self.lang.message('MSG_SW_WITH_SAME_VERSION',
+                                      'This version of the software is already installed.'
+                                      '\nContinue?'),
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+                return
+            self.install_package(path)
             return
         # .exe e .bat: InstallPortable (procedura guidata) arriva con M5.
         self.install_link(path, folder_mode=False)
+
+    def install_software(self) -> None:
+        """tsmInstallSoftware_Click: sceglie uno .zip (o .exe) e lo installa."""
+        if not isinstance(self.selected(), MenuNode):
+            return
+        supported = self.lang.message('DES_FILES_SUPPORTED', 'Supported files')
+        path, _flt = QFileDialog.getOpenFileName(
+            self, self.act_install.text(), self.last_install_folder,
+            f'{supported} (*.zip;*.exe)')
+        if not path:
+            return
+        path = os.path.normpath(path)
+        self.last_install_folder = os.path.dirname(path)
+        self.install_this_element(path)
+
+    def install_package(self, path: str) -> list[MenuItem]:
+        """InstallPackage + m_oXInstaller_Notify: estrae lo zip e aggiunge le voci."""
+        name = os.path.basename(path)
+        try:
+            _kind, count = installer.detect_package_type(path)
+        except (OSError, zipfile.BadZipFile) as exc:
+            self.warn(self.lang.message('MSG_INVALID_ZIP_ARCHIVE',
+                                        'The file {0} may be corrupted or not a ZIP archive',
+                                        name) + f'\n\n{exc}')
+            return []
+        title = self.act_install.text()
+        wait = QProgressDialog(self.lang.message('MSG_INSTALLATION_PENDING',
+                                                 'Software installation in progress...'),
+                               '', 0, max(1, count), self)
+        wait.setWindowTitle(title)
+        wait.setCancelButton(None)
+        wait.setWindowModality(Qt.WindowModality.WindowModal)
+        wait.setMinimumDuration(300)
+        done = [0]
+
+        def step() -> None:
+            done[0] += 1
+            if done[0] % 20 == 0:
+                wait.setValue(min(done[0], count))
+                QApplication.processEvents()
+
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            result = installer.install(path, self.ctx.layout, self.lang.culture, step)
+        except installer.InvalidPackageError:
+            result = None
+            error = self.lang.message('MSG_INVALID_X_SOFTWARE_PACKAGE', 'X-File not found')
+        except zipfile.BadZipFile as exc:
+            result = None
+            error = self.lang.message('MSG_INVALID_ZIP_ARCHIVE',
+                                      'The file {0} may be corrupted or not a ZIP archive',
+                                      name) + f'\n\n{exc}'
+        except OSError as exc:
+            result = None
+            error = self.lang.message('MSG_UNABLE_TO_INSTALL_APPLICATION',
+                                      "Error installing '{0}'", name) + f'\n\n{exc}'
+        finally:
+            QApplication.restoreOverrideCursor()
+            wait.close()
+        if result is None:
+            self.warn(error)
+            return []
+        try:
+            return self.add_installed_items(result)
+        finally:
+            if result.property_file and os.path.isfile(result.property_file):
+                os.remove(result.property_file)
+
+    def target_category(self, entry: installer.InstalledItem) -> QTreeWidgetItem | None:
+        """Categoria della voce: [Group] dell'INI (PIANO §8.10), altrimenti quella scelta."""
+        current = self.tree.currentItem()
+        if current is not None and not isinstance(self.comp_of(current), MenuNode):
+            current = current.parent()
+        if not entry.category:
+            return current
+        parent = None
+        for name in (entry.category, entry.sub_category):
+            if not name:
+                continue
+            count = parent.childCount() if parent else self.tree.topLevelItemCount()
+            children = [parent.child(i) if parent else self.tree.topLevelItem(i)
+                        for i in range(count)]
+            found = next((c for c in children if isinstance(self.comp_of(c), MenuNode)
+                          and c.text(0).lower() == name.lower()), None)
+            if found is None:
+                found = self.insert_component(MenuNode(name), parent, count)
+            parent = found
+        return parent
+
+    def add_installed_items(self, result: installer.InstallResult) -> list[MenuItem]:
+        """AddInstalledElementToTree."""
+        added = []
+        for entry in result.items:
+            parent = self.target_category(entry)
+            count = parent.childCount() if parent else self.tree.topLevelItemCount()
+            children = [parent.child(i) if parent else self.tree.topLevelItem(i)
+                        for i in range(count)]
+            new = MenuItem(entry.text)
+            new.link = entry.link
+            new.description = entry.description
+            if result.property_file:
+                installer.read_from_ini(new, result.property_file)
+            existing = next((c for c in children if isinstance(self.comp_of(c), MenuItem)
+                             and self.comp_of(c).link.lower() == new.link.lower()
+                             and self.comp_of(c).parameters.lower() == new.parameters.lower()),
+                            None)
+            if existing is None:
+                existing = next((c for c in children
+                                 if c.text(0).lower() == new.text.lower()), None)
+            if existing is not None:
+                comp = self.comp_of(existing)
+                if self.ctx.icons is not None:
+                    self.ctx.icons.try_update_icon(comp)
+                    self.icons.forget(comp)
+                    self.refresh_item(existing)
+                self.tree.setCurrentItem(existing)
+                if isinstance(comp, MenuItem):
+                    added.append(comp)
+                continue
+            if result.package_type == installer.PackageType.NATIVE_PORTABLE:
+                # Portatile nativo: l'exe scelto si conferma nella finestra Proprieta'.
+                self.tree.setCurrentItem(parent)
+                dialog = ProgramDialog(self.ctx, new, self.root, False, self)
+                if not dialog.exec():
+                    continue
+            elif self.ctx.icons is not None:
+                self.ctx.icons.try_update_icon(new)
+            self.insert_component(new, parent, count)
+            added.append(new)
+        if added:
+            self.save_all()
+        return added
 
     def install_link(self, path: str, folder_mode: bool) -> None:
         """InstallFolder / InstallGenericFile: nome = nome del file, collegamento relativo."""
