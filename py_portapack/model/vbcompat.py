@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import ntpath
+import re
 import sys
 
 # Caratteri che .NET 2.0 considera non validi in un percorso
@@ -87,6 +88,14 @@ def is_valid_uri(uri: str) -> bool:
     """Utility.Validation.IsValidUri (Validation.vb)."""
     uri = (uri or '').lower()
     return uri.startswith('http://') or uri.startswith('https://') or uri.startswith('www.')
+
+
+_VALID_PATH_RE = re.compile(r'^(([a-zA-Z]\:)|(\\))(\\{1}|((\\{1})[^\\]([^/:*?<>"|]*))+)$')
+
+
+def is_valid_path(path: str) -> bool:
+    """Utility.Validation.IsValidPath: percorso assoluto con caratteri validi."""
+    return bool(_VALID_PATH_RE.match(path or ''))
 
 
 def check_path_chars(path: str) -> None:

@@ -35,9 +35,8 @@
 #   - Opzioni (M3), aggiornamenti (M5), installazione ed esportazione di
 #     software (M4), hotkey, collegamenti sul desktop e associazioni (M4)
 #     non ci sono ancora;
-#   - le finestre Proprieta' di programma, categoria e gruppo arrivano nel
-#     prossimo passo di M2: per ora il nome si cambia con F2 e le voci nuove
-#     si scelgono con la finestra di selezione dei file;
+#   - oltre alle finestre Proprieta' il nome si cambia anche con F2
+#     direttamente nell'albero;
 #   - "Sposta elementi" usa anche il trascinamento nell'albero.
 #
 # ------------------------------------------------------------------------------
@@ -53,21 +52,22 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QCursor, QFont, QIcon, QKeySequence
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QFileDialog,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox,
                                QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
                                QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton,
                                QSystemTrayIcon, QTableWidget, QTableWidgetItem, QTabWidget,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import VERSION
-from ..model.menu import (ActionOnExe, LeafType, MenuComponent, MenuItem, MenuLeaf,
-                          MenuNode, MenuSeparator)
+from ..model.menu import (ActionOnExe, LeafType, MenuComponent, MenuGroupSoftware, MenuItem,
+                          MenuLeaf, MenuNode, MenuSeparator)
 from ..model.menu_xml import save_menu
 from ..model.options import ACTION_CLICK_SHOW_MENU, ACTION_CLICK_SHOW_WINDOW
 from ..model.search import search_items
 from ..shell import winapi
 from ..shell.launch import ShellError
 from .icons import IconProvider, app_icon
+from .properties import CategoryDialog, GroupDialog, ProgramDialog
 
 if TYPE_CHECKING:                       # pragma: no cover
     from ..app import AppContext
@@ -183,10 +183,14 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         self.action('tsmAddCategory', 'Add category', self.add_category, m)
         self.action('tsmAddProgram', 'Add program', self.add_program, m)
+        self.act_add_group = self.action('tsmAddProgramsGroup', 'Add programs group',
+                                         self.add_group, m)
         self.action('tsmAddFolder', 'Add folder', self.add_folder, m)
         self.act_add_sep = self.action('tsmAddSeparator', 'Add separator', self.add_separator, m)
         self.act_delete = self.action('tsmDeleteItem', 'Delete', self.delete_selected, m,
                                       QKeySequence.StandardKey.Delete)
+        m.addSeparator()
+        self.act_property = self.action('tsmProperty', 'Properties', self.edit_selected, m)
         for act in (self.act_copy, self.act_cut, self.act_paste, self.act_delete):
             self.tree.addAction(act)
 
@@ -275,6 +279,8 @@ class MainWindow(QMainWindow):
         self.act_after.setEnabled(comp is not None)
         self.act_add_sep.setEnabled(comp is not None)
         self.act_delete.setEnabled(comp is not None)
+        self.act_add_group.setEnabled(isinstance(comp, MenuNode))
+        self.act_property.setEnabled(comp is not None and not isinstance(comp, MenuSeparator))
 
     def show_tree_menu(self, pos: QPoint) -> None:
         self.update_actions()
@@ -355,27 +361,58 @@ class MainWindow(QMainWindow):
         return item
 
     def add_category(self) -> None:
-        """TreeController.CreateCategory: "New Category n"."""
+        """AddCategory: "New Category n", poi la finestra Proprieta'."""
         _programs, categories = count_components(self.root)
-        self.insert_component(MenuNode(f'New Category {categories + 1}'), edit=True)
+        node = MenuNode(f'New Category {categories + 1}')
+        if CategoryDialog(self.ctx, node, self).exec():
+            self.insert_component(node)
 
-    def _new_item(self, path: str) -> MenuItem:
-        base = ntpath.basename(path.rstrip('\\')) or path
-        item = MenuItem(base.rsplit('.', 1)[0] if '.' in base else base)
-        item.link = self.ctx.layout.absolute_to_relative(os.path.normpath(path))
-        return item
+    def _add_leaf(self, leaf: MenuLeaf, dialog) -> None:
+        if dialog.exec():
+            self.insert_component(leaf)
 
     def add_program(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, self.t('tsmAddProgram', 'Add program'),
-                                              self.ctx.layout.data_dir)
-        if path:
-            self.insert_component(self._new_item(path))
+        """AddProgram: "New Program n" e la finestra Proprieta' (file)."""
+        programs, _categories = count_components(self.root)
+        item = MenuItem(f'New Program {programs + 1}')
+        self._add_leaf(item, ProgramDialog(self.ctx, item, self.root, False, self))
 
     def add_folder(self) -> None:
-        path = QFileDialog.getExistingDirectory(self, self.t('tsmAddFolder', 'Add folder'),
-                                                self.ctx.layout.data_dir)
-        if path:
-            self.insert_component(self._new_item(path))
+        """AddFolder: "New Folder n" e la finestra Proprieta' (cartella)."""
+        programs, _categories = count_components(self.root)
+        item = MenuItem(f'New Folder {programs + 1}')
+        self._add_leaf(item, ProgramDialog(self.ctx, item, self.root, True, self))
+
+    def add_group(self) -> None:
+        """AddGroupProgram: "New Group n" e la finestra del gruppo."""
+        programs, _categories = count_components(self.root)
+        group = MenuGroupSoftware(f'New Group {programs + 1}')
+        self._add_leaf(group, GroupDialog(self.ctx, group, self))
+
+    def edit_properties(self, comp: MenuComponent) -> bool:
+        """EditProperty: la finestra lavora su una copia, OK la riporta nella voce."""
+        copy = comp.clone()
+        if isinstance(comp, MenuNode):
+            dialog = CategoryDialog(self.ctx, copy, self)
+        elif isinstance(comp, MenuGroupSoftware):
+            dialog = GroupDialog(self.ctx, copy, self)
+        elif isinstance(comp, MenuItem):
+            dialog = ProgramDialog(self.ctx, copy, self.root, parent=self)
+        else:
+            return False
+        if not dialog.exec():
+            return False
+        comp.copy_from(copy)
+        item = self.find_item(comp)
+        if item is not None:
+            self.refresh_item(item)
+        self.tree_changed(rebuild_model=False)
+        return True
+
+    def edit_selected(self) -> None:
+        comp = self.selected()
+        if comp is not None:
+            self.edit_properties(comp)
 
     def add_separator(self) -> None:
         """AbstractMenuProcessor.AddSeparator: dopo l'elemento scelto."""
@@ -578,6 +615,8 @@ class MainWindow(QMainWindow):
         self.action('tsmLsvSaveList', 'Save list', self.save_list_clicked, m)
         m.addSeparator()
         self.action('tsmLsvGoTree', 'Locate in menu', self.goto_found, m)
+        m.addSeparator()
+        self.action('tsmLsvProperty', 'Properties', self.edit_found, m)
 
     def eventFilter(self, obj, event) -> bool:
         if obj is self.txt_search and event.type() == QEvent.Type.FocusIn:
@@ -624,6 +663,15 @@ class MainWindow(QMainWindow):
         item = self.found_item()
         if item is not None:
             self.open_program_folder(item)
+
+    def edit_found(self) -> None:
+        """tsmLsvProperty_Click."""
+        item = self.found_item()
+        if item is not None and self.edit_properties(item):
+            row = self.grid.currentRow()
+            self.do_search()
+            if 0 <= row < self.grid.rowCount():
+                self.grid.selectRow(row)
 
     def goto_found(self) -> None:
         item = self.found_item()

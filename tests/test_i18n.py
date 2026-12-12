@@ -36,6 +36,8 @@ class TestLanguage(unittest.TestCase):
         self.assertEqual(lang.text('frmMain', 'Column2', prop='HeaderText'), 'Nome')
         self.assertEqual(lang.text('frmMain', 'nonEsiste', 'predefinito'), 'predefinito')
         self.assertEqual(lang.title('frmMain'), 'py-PortaPack')     # rebranding
+        self.assertEqual(lang.text('frmProgram', 'chkProgramShortcutDesktop'),
+                         'Crea collegamento nel desktop quando py-PortaPack è in esecuzione')
         self.assertEqual(lang.message('MSG_UNABLE_START_APPLICATION', '', 'Foo'),
                          'Impossibile avviare Foo')
         self.assertEqual(lang.message('DES_NOTIFY_ICON', '', 3, 40),

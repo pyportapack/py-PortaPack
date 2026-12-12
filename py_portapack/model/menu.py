@@ -185,6 +185,15 @@ class MenuNode(MenuComponent):
         node.children = self.children
         return node
 
+    def copy_from(self, other: MenuNode) -> None:
+        """MenuNode.Copy (i figli restano condivisi, come nell'originale)."""
+        self.text = other.text
+        self.description = other.description
+        self.icon_cache_path = other.icon_cache_path
+        self.icon_source_path = other.icon_source_path
+        self.key = other.key
+        self.children = other.children
+
     def explore(self, depth: int, explorer) -> None:
         explorer.entry_on_node(depth, self)
         for child in self.children:
@@ -285,6 +294,19 @@ class MenuItem(MenuLeaf):
             setattr(item, name, getattr(self, name))
         return item
 
+    def copy_from(self, other: MenuItem) -> None:
+        """MenuItem.Copy: riporta nella voce del menu i dati modificati nella copia.
+
+        Versione e sito web stanno nell'INI del programma e la finestra li
+        scrive gia' li' (vedi item_info): qui non serve ricopiarli.
+        """
+        self.text = other.text
+        other._copy_leaf_to(self)
+        for name in ('link', 'parameters', 'working_dir', 'shortcut_desktop', 'hotkey',
+                     'hotkey_modifier', 'hotkey_code', 'send_to', 'ignore_upgrades_alert',
+                     'associations_priority'):
+            setattr(self, name, getattr(other, name))
+
 
 # ------------------------------------------------------------------------------
 # MenuGroupSoftware.vb (gruppo di programmi, <GroupSoftware>)
@@ -304,6 +326,12 @@ class MenuGroupSoftware(MenuLeaf):
         self._copy_leaf_to(group)
         group.links = list(self.links)
         return group
+
+    def copy_from(self, other: MenuGroupSoftware) -> None:
+        """MenuGroupSoftware.Copy."""
+        self.text = other.text
+        other._copy_leaf_to(self)
+        self.links = list(other.links)
 
 
 # ------------------------------------------------------------------------------

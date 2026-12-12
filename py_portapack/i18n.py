@@ -33,6 +33,7 @@
 from __future__ import annotations
 
 import os
+import re
 
 from .model.inifile import IniFile
 from .model.options import Options, ui_language
@@ -46,8 +47,12 @@ BUNDLED_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lang')
 _KEEP = ('URL_', 'lnkWppSite.', 'lblDeveloperCredits.', 'lblOfPayPal.')
 
 
+_WPP_LAUNCHER = re.compile(r'wPP launcher', re.IGNORECASE)
+
+
 def rebrand(text: str) -> str:
-    return text.replace('wPP Launcher', APP_NAME).replace('winPenPack', APP_NAME)
+    """"wPP Launcher" (anche "wPP launcher") e "winPenPack" diventano py-PortaPack."""
+    return _WPP_LAUNCHER.sub(APP_NAME, text).replace('winPenPack', APP_NAME)
 
 
 def expand_ctrl_chars(text: str) -> str:
