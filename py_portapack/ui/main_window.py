@@ -402,6 +402,7 @@ class MainWindow(QMainWindow):
             return False
         if not dialog.exec():
             return False
+        self.icons.forget(comp)
         comp.copy_from(copy)
         item = self.find_item(comp)
         if item is not None:

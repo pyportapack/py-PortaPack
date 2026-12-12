@@ -25,9 +25,8 @@
 #     le associazioni sono disabilitate (PIANO §8.7) e i protocolli
 #     (mailto, http, ftp) scrivono nel registro, quindi arrivano con
 #     l'integrazione (M4);
-#   - nessuna estrazione di icone (IconCacher, M2 punto 2): se cambiano
-#     icona o link si svuota la cache dell'icona e l'albero usa l'icona del
-#     file;
+#   - anche il gruppo di programmi aggiorna l'icona quando cambia quella
+#     scelta (l'originale lo fa solo per voci e categorie);
 #   - il link valido e' scritto nel colore del tema (nell'originale nero),
 #     quello non valido in rosso come l'originale.
 #
@@ -178,8 +177,10 @@ class _BaseDialog(QDialog):
             return self.current_dir
 
     def choose_icon(self, current: str) -> str | None:
-        """btnOpenIcon_Click: *.ico e *.exe, parte dalla cache o dall'icona attuale."""
-        start = self.absolute(current) if current else self.ctx.layout.cache_dir
+        """btnOpenIcon_Click: *.ico e *.exe, parte dalle icone o dall'icona attuale."""
+        icons = self.ctx.layout.icons_dir
+        start = (self.absolute(current) if current
+                 else icons if os.path.isdir(icons) else self.ctx.layout.cache_dir)
         flt = self.lang.string('DES_FILES_SUPPORTED', 'Supported files') + ' (*.ico *.exe)'
         path, _ = QFileDialog.getOpenFileName(self, self.windowTitle(), start, flt)
         return self.relative(path) if path else None
@@ -208,6 +209,13 @@ class _BaseDialog(QDialog):
         parts.append(entry(s('DES_TYPE_ALL', 'All files'),
                            opts.document_wildcard('AllFiles', '*.*')))
         return ';;'.join(parts)
+
+    def update_icon(self, comp) -> None:
+        """IconCacher.UpdateIcon con gli errori ignorati (l'icona resta quella di Windows)."""
+        if self.ctx.icons is not None:
+            self.ctx.icons.try_update_icon(comp)
+        else:
+            comp.icon_cache_path = ''
 
     def on_ok(self) -> None:            # pragma: no cover
         raise NotImplementedError
@@ -562,8 +570,8 @@ class ProgramDialog(_BaseDialog):
         else:
             it.icon_cache_path = ''     # solo gli eseguibili hanno l'icona in cache
             it.parameters = ''          # ... e i parametri
-        if self.icon_changed:
-            it.icon_cache_path = ''     # niente IconCacher per ora
+        if self.icon_changed or not it.icon_cache_path:
+            self.update_icon(it)        # bRebuildIcon: IconCacher.UpdateIcon
         self.accept()
 
 
@@ -613,7 +621,7 @@ class CategoryDialog(_BaseDialog):
         n.icon_source_path = self.txt_icon.text()
         n.description = self.txt_description.toPlainText().replace('\n', '\r\n')
         if self.icon_changed:
-            n.icon_cache_path = ''
+            self.update_icon(n)
         self.accept()
 
 
@@ -840,5 +848,5 @@ class GroupDialog(_BaseDialog):
         g.hide_software_menu = self.chk_hide.isChecked()
         g.links = self.links()
         if self.icon_changed:
-            g.icon_cache_path = ''
+            self.update_icon(g)
         self.accept()

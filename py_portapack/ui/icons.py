@@ -32,6 +32,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QFileIconProvider, QStyle
 
 from ..model.menu import LeafType, LinkType, MenuComponent, MenuItem, MenuLeaf, MenuNode
+from ..model.paths import relative_to_absolute
 
 RESOURCES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                          'resources')
@@ -64,12 +65,31 @@ class IconProvider:
         self._cache[path] = icon
         return icon
 
-    def icon(self, comp: MenuComponent) -> QIcon:
+    def forget(self, comp: MenuComponent) -> None:
+        """Dimentica l'icona del componente (dopo che la cache e' cambiata)."""
+        own = self._own_path(comp)
+        if own:
+            self._cache.pop(own, None)
+
+    def _own_path(self, comp: MenuComponent) -> str:
+        """MenuComponent.IconPath in percorso assoluto (la cache e' relativa)."""
         own = comp.icon_path(self.current_dir)
+        if own:
+            try:
+                own = relative_to_absolute(own, self.current_dir)
+            except ValueError:
+                return ''
+        return own
+
+    def icon(self, comp: MenuComponent) -> QIcon:
+        own = self._own_path(comp)
         if own and os.path.isfile(own):
             got = self._cache.get(own)
             if got is None:
                 got = QIcon(own)
+                if got.isNull() or not got.availableSizes():
+                    # un .exe scelto come icona: l'icona che mostra Windows
+                    got = self._files.icon(QFileInfo(own))
                 self._cache[own] = got
             if not got.isNull():
                 return got

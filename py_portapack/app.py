@@ -41,7 +41,7 @@ from dataclasses import dataclass, field
 
 from .i18n import Language
 from .model.backup import make_backup
-from .model.menu_xml import MenuDocument, apply_legacy_settings, load_menu
+from .model.menu_xml import MenuDocument, apply_legacy_settings, check_icons, load_menu
 from .model.options import Options
 from .model.paths import Layout, detect_layout, initialize_environment
 from .shell import winapi
@@ -60,11 +60,14 @@ class AppContext:
     mru: MruQueue
     first_instance: bool = True
     errors: list[str] = field(default_factory=list)
+    icons: object = None                # ui.icon_cache.IconCacher (None senza PySide6)
     _stopped: bool = False
 
     def startup(self) -> None:
         """Dopo aver mostrato la finestra: recenti e autorun."""
         self.mru.load(self.doc.root, self.options)
+        if self.icons is not None:      # frmMain_Load: ClearUnusedIcons
+            self.icons.clear_unused_icons(self.doc.root, self.options.tray_icon_path)
         if self.options.active_autorun and self.first_instance:
             self.shell.autorun(self.doc.root, on_start=True)
 
@@ -110,6 +113,13 @@ def build_context(root_dir: str, first_instance: bool = True, choose_template=No
     options.previous_culture = lang.culture
     doc = load_menu(layout.menu_file, root_dir)
     apply_legacy_settings(doc, options.ini)
+    try:
+        from .ui.icon_cache import IconCacher
+        icons = IconCacher(layout)
+    except ImportError:                 # pragma: no cover - senza PySide6
+        icons = None
+    # DataProviderOldXML.Load: ricrea le icone sparite dalla cache.
+    check_icons(doc.root, root_dir, layout.icons_dir, icons)
     if doc.load_error is not None:
         errors.append(lang.message('MSG_LOAD_ERROR', 'Error loading the xml file')
                       + '\n' + str(doc.load_error))
@@ -118,7 +128,7 @@ def build_context(root_dir: str, first_instance: bool = True, choose_template=No
                               options.active_backup, options.backup_number)
     shell = ItemShell(layout, options)
     mru = MruQueue(options.mru_number)
-    return AppContext(layout, options, lang, doc, shell, mru, first_instance, errors)
+    return AppContext(layout, options, lang, doc, shell, mru, first_instance, errors, icons)
 
 
 def main(argv: list[str] | None = None) -> int:

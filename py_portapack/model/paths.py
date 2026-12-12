@@ -93,6 +93,10 @@ LAUNCHER_PREFIXES = ('py-', 'X-')
 LAUNCHER_CFGS = ('py-Launch.cfg', 'py-Launcher.cfg', 'X-Launcher.cfg')
 
 # Globals.vb: file con lo stesso nome nelle due disposizioni.
+# Cartella delle icone estratte (PIANO §8.11): dentro la cartella dati,
+# al posto di Cache\winpenpack_launcher\ dell'originale.
+ICONS_DIR_NAME = 'py-PortaPack Icons'
+
 FILE_INI_UPGRADES = 'upgrades.ini'
 FILE_INI_PORTABLE = 'wppConfig.ini'
 FILE_INI_DESCRIPTION = 'wpp_description.txt'
@@ -170,6 +174,11 @@ class Layout:
     @property
     def cache_dir(self) -> str:         # PATH_CACHE_WPP
         return self._sub('Cache', self.names.launcher_dir)
+
+    @property
+    def icons_dir(self) -> str:
+        """Icone estratte (IconCacher); nell'originale erano in PATH_CACHE_WPP."""
+        return ntpath.join(self.data_dir, ICONS_DIR_NAME)
 
     @property
     def documents_dir(self) -> str:     # PATH_DOCUMENTS
