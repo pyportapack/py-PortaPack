@@ -31,12 +31,15 @@
 #   - la casella di ricerca si svuota quando prende il fuoco; con la ricerca
 #     automatica il pulsante Cerca e' nascosto e si cerca mentre si scrive.
 #
-#  "Installa Software..." (tsmInstallSoftware, solo su una categoria) e gli
+#  "Installa Software..." (tsmInstallSoftware) e gli
 #  .zip trascinati: shell/installer.py estrae il pacchetto, poi le voci vanno
 #  nella categoria (AddInstalledElementToTree: se c'e' gia' una voce con lo
 #  stesso collegamento e parametri, o con lo stesso nome, si aggiorna solo
 #  l'icona). La categoria e' quella di [Group] dell'INI del launcher se c'e'
 #  (PIANO §8.10, creata in radice se manca), altrimenti quella scelta.
+#  Differenza voluta: il comando e' sempre attivo (l'originale solo su una
+#  categoria); su una voce o un separatore vale la sua categoria, senza
+#  selezione la radice del menu.
 #
 #  Differenze provvisorie (fasi successive del piano):
 #   - Opzioni (M3), aggiornamenti (M5), esportazione e rimozione di
@@ -84,7 +87,7 @@ from .. import VERSION
 from ..model.menu import (ActionOnExe, LeafType, MenuComponent, MenuGroupSoftware, MenuItem,
                           MenuLeaf, MenuNode, MenuSeparator)
 from ..model.menu_xml import save_menu
-from ..model.options import ACTION_CLICK_SHOW_MENU, ACTION_CLICK_SHOW_WINDOW
+from ..model.options import ACTION_CLICK_SHOW_MENU, ACTION_CLICK_SHOW_WINDOW, DEFAULT_HOME_PAGE
 from ..model.search import search_items
 from ..shell import winapi
 from ..shell import installer
@@ -102,7 +105,7 @@ SEPARATOR_TEXT = '─' * 12
 WM_EXITSIZEMOVE = 0x0232
 PACKAGE_EXTENSIONS = ('.zip',)
 PORTABLE_EXTENSIONS = ('.exe', '.bat')
-HOME_URL = 'https://github.com/pyportapack/py-PortaPack'
+HOME_URL = DEFAULT_HOME_PAGE
 
 
 def count_components(root: MenuNode) -> tuple[int, int]:
@@ -124,9 +127,61 @@ class MenuTree(QTreeWidget):
     (KeyState 8) = modalita' alternativa.
     """
 
-    def __init__(self, on_files_dropped, parent=None):
+    def __init__(self, on_files_dropped, on_moved=None, parent=None):
         super().__init__(parent)
         self.on_files_dropped = on_files_dropped
+        self.on_moved = on_moved or (lambda item: None)
+
+    # --- spostamenti interni (m_DragOverFromNodeEx / MoveNode) ----------
+    def _container(self, item: QTreeWidgetItem | None) -> QTreeWidgetItem:
+        return item if item is not None else self.invisibleRootItem()
+
+    def drop_target(self, target: QTreeWidgetItem | None, position
+                    ) -> tuple[QTreeWidgetItem, int] | None:
+        """(contenitore, indice) per un rilascio, o None se non e' permesso."""
+        Pos = QAbstractItemView.DropIndicatorPosition
+        if target is None or position == Pos.OnViewport:
+            root = self.invisibleRootItem()
+            return root, root.childCount()
+        if position == Pos.OnItem:
+            # 1) non si entra sotto una voce: solo nelle categorie
+            if not isinstance(target.data(0, ROLE), MenuNode):
+                return None
+            return target, target.childCount()
+        parent = self._container(target.parent())
+        index = parent.indexOfChild(target)
+        return parent, index + (1 if position == Pos.BelowItem else 0)
+
+    def can_move(self, item: QTreeWidgetItem, container: QTreeWidgetItem) -> bool:
+        """Non dentro se stessa o un suo discendente."""
+        node = container
+        while node is not None:
+            if node is item:
+                return False
+            node = node.parent()
+        return True
+
+    def move_item(self, item: QTreeWidgetItem, target: QTreeWidgetItem | None, position) -> bool:
+        """MoveNode: sposta la voce; restituisce False se non e' permesso."""
+        found = self.drop_target(target, position)
+        if found is None or not self.can_move(item, found[0]):
+            return False
+        container, index = found
+        old_parent = self._container(item.parent())
+        old_index = old_parent.indexOfChild(item)
+        if old_parent is container and old_index < index:
+            index -= 1
+        if old_parent is container and old_index == index:
+            return False
+        expanded = item.isExpanded()
+        old_parent.takeChild(old_index)
+        container.insertChild(index, item)
+        item.setExpanded(expanded)
+        if container is not self.invisibleRootItem():
+            container.setExpanded(True)
+        self.setCurrentItem(item)
+        self.on_moved(item)
+        return True
 
     def _external(self, event) -> bool:
         return event.source() is not self and event.mimeData().hasUrls()
@@ -143,7 +198,23 @@ class MenuTree(QTreeWidget):
             return
         super().dragEnterEvent(event)
 
+    def _internal_target(self, event):
+        item = self.currentItem()
+        if item is None:
+            return None, None, None
+        return item, self.itemAt(event.position().toPoint()), self.dropIndicatorPosition()
+
     def dragMoveEvent(self, event) -> None:
+        if event.source() is self:
+            super().dragMoveEvent(event)        # indicatore di inserimento
+            item, target, position = self._internal_target(event)
+            found = None if item is None else self.drop_target(target, position)
+            if found is None or not self.can_move(item, found[0]):
+                event.ignore()
+            else:
+                event.setDropAction(Qt.DropAction.MoveAction)
+                event.accept()
+            return
         if self._external(event):
             item = self._category_at(event)
             if item is None:
@@ -156,6 +227,15 @@ class MenuTree(QTreeWidget):
         super().dragMoveEvent(event)
 
     def dropEvent(self, event) -> None:
+        if event.source() is self:
+            item, target, position = self._internal_target(event)
+            moved = item is not None and self.move_item(item, target, position)
+            # CopyAction: la vista non deve togliere di nuovo la voce (startDrag).
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept() if moved else event.ignore()
+            self.setState(QAbstractItemView.State.NoState)
+            self.viewport().update()
+            return
         if self._external(event):
             item = self._category_at(event)
             if item is None:
@@ -229,7 +309,7 @@ class MainWindow(QMainWindow):
     # Scheda Lista
     # ------------------------------------------------------------------
     def _build_tree_tab(self) -> None:
-        self.tree = MenuTree(self.files_dropped)
+        self.tree = MenuTree(self.files_dropped, lambda item: self.tree_changed())
         self.tree.setHeaderHidden(True)
         self.tree.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.tree.setAcceptDrops(True)
@@ -239,7 +319,6 @@ class MainWindow(QMainWindow):
         self.tree.customContextMenuRequested.connect(self.show_tree_menu)
         self.tree.itemActivated.connect(lambda item, col: self.run_selected(False))
         self.tree.itemChanged.connect(self.on_item_renamed)
-        self.tree.model().rowsMoved.connect(lambda *a: QTimer.singleShot(0, self.tree_changed))
         self.tree.currentItemChanged.connect(lambda *a: self.update_actions())
         self.tabs.addTab(self.tree, self.t('TabPageList', 'List'))
 
@@ -370,7 +449,7 @@ class MainWindow(QMainWindow):
         self.act_add_sep.setEnabled(comp is not None)
         self.act_delete.setEnabled(comp is not None)
         self.act_add_group.setEnabled(isinstance(comp, MenuNode))
-        self.act_install.setEnabled(isinstance(comp, MenuNode))
+        self.act_install.setEnabled(True)  # vedi install_software
         self.act_property.setEnabled(comp is not None and not isinstance(comp, MenuSeparator))
 
     def show_tree_menu(self, pos: QPoint) -> None:
@@ -517,8 +596,6 @@ class MainWindow(QMainWindow):
 
     def install_software(self) -> None:
         """tsmInstallSoftware_Click: sceglie uno .zip (o .exe) e lo installa."""
-        if not isinstance(self.selected(), MenuNode):
-            return
         supported = self.lang.message('DES_FILES_SUPPORTED', 'Supported files')
         path, _flt = QFileDialog.getOpenFileName(
             self, self.act_install.text(), self.last_install_folder,
@@ -1005,31 +1082,39 @@ class MainWindow(QMainWindow):
     # Scheda About
     # ------------------------------------------------------------------
     def _build_about_tab(self) -> None:
+        """TabAboutController: blocchi di testo separati, centrati."""
         page = QWidget()
         box = QVBoxLayout(page)
-        title = QLabel(f'<b>py-PortaPack {VERSION}</b>')
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        box.addWidget(title)
-        about = QLabel(self.t('lblAbout', 'Portable Software Development and Research '
-                              'Environment'))
-        about.setWordWrap(True)
-        about.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        box.addWidget(about)
-        link = QLabel(f'<a href="{HOME_URL}">{HOME_URL}</a>')
-        link.setOpenExternalLinks(True)
-        link.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        box.addWidget(link)
-        notes = QLabel(
-            'Basato su winPenPack Net Menu 2.9.71, ma non affiliato al winPenPack Team.<br>'
-            'Based on winPenPack Net Menu 2.9.71, not affiliated with the winPenPack Team.<br><br>'
-            + self.t('lblDeveloperCredits', 'winPenPack Menu was developed by:')
-            + '<br>Roberto Bragaglia (lordjim60)<br>'
-            '© 2005-2018 Danilo Leggieri and winPenPack Development Team<br><br>'
-            'py-PortaPack © 2026 py-PortaPack contributors<br>'
-            'GNU General Public License v3+')
-        notes.setWordWrap(True)
-        notes.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        box.addWidget(notes)
+        box.setContentsMargins(12, 16, 12, 12)
+        box.setSpacing(0)
+
+        def block(text: str, gap: int = 14, link: bool = False) -> QLabel:
+            label = QLabel(text)
+            label.setWordWrap(True)
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setOpenExternalLinks(link)
+            label.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction
+                                          if link else Qt.TextInteractionFlag.NoTextInteraction)
+            if box.count():
+                box.addSpacing(gap)
+            box.addWidget(label)
+            return label
+
+        title = block(f'py-PortaPack {VERSION}')
+        font = title.font()
+        font.setBold(True)
+        font.setPointSizeF(font.pointSizeF() * 1.4)
+        title.setFont(font)
+        block(self.t('lblAbout', 'Portable Software Development and Research Environment'), 6)
+        block(f'<a href="{HOME_URL}">{HOME_URL.rstrip("/").split("//")[-1]}</a>', 10, link=True)
+        block('Basato su winPenPack Net Menu 2.9.71,<br>non affiliato al winPenPack Team.'
+              '<br><br><i>Based on winPenPack Net Menu 2.9.71,<br>'
+              'not affiliated with the winPenPack Team.</i>', 22)
+        block(self.t('lblDeveloperCredits', 'winPenPack Menu was developed by:')
+              + '<br>Roberto Bragaglia (lordjim60)<br>'
+              '© 2005-2018 Danilo Leggieri<br>and winPenPack Development Team', 22)
+        block('py-PortaPack © 2026<br>py-PortaPack contributors', 22)
+        block('GNU General Public License v3+', 6)
         box.addStretch(1)
         self.tabs.addTab(page, self.t('TabPageAbout', 'About'))
 

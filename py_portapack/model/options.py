@@ -57,8 +57,8 @@ SECTION_DONT_ASK_AGAIN = 'DontAskAgain'
 # Valori predefiniti originali, sostituiti (PIANO.md, sezione 4):
 # ORIGINAL_HOME_PAGE = 'http://www.winpenpack.com'
 # ORIGINAL_DOWNLOAD_LIST_URL = 'http://www.winpenpack.com/update/update.xml.zip'
-# Repository nell'organizzazione pyportapack (rebranding del 10/12/2026).
-DEFAULT_HOME_PAGE = 'https://github.com/pyportapack/py-PortaPack'
+# Sito del progetto (pagine GitHub dell'organizzazione pyportapack, 12/12/2026).
+DEFAULT_HOME_PAGE = 'https://pyportapack.github.io/'
 # Lista degli aggiornamenti nella cartella py-Software/ dei file del progetto
 # su SourceForge (deciso il 10/12/2026; progetto rinominato in py-portapack).
 DEFAULT_DOWNLOAD_LIST_URL = ('https://sourceforge.net/projects/py-portapack/files/'

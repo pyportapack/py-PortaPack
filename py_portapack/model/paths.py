@@ -96,6 +96,11 @@ LAUNCHER_CFGS = ('py-Launch.cfg', 'py-Launcher.cfg', 'X-Launcher.cfg')
 # Cartella delle icone estratte (PIANO §8.11): dentro la cartella dati,
 # al posto di Cache\winpenpack_launcher\ dell'originale.
 ICONS_DIR_NAME = 'py-PortaPack Icons'
+# Modelli del menu inclusi nel programma (py-portapack_<xx>.xml), offerti da
+# frmFirstChoice quando User\ non ne ha: solo per la cartella py-PortaPack\,
+# perche' i percorsi delle voci la contengono.
+BUNDLED_TEMPLATES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                     'templates')
 
 FILE_INI_UPGRADES = 'upgrades.ini'
 FILE_INI_PORTABLE = 'wppConfig.ini'
@@ -243,7 +248,8 @@ class Layout:
         """Modelli del menu per lingua (frmFirstChoice: "winpenpack_??.xml").
 
         Con py-PortaPack\\ valgono sia py-portapack_??.xml (prioritari) sia
-        winpenpack_??.xml. Restituisce {codice lingua: percorso}.
+        winpenpack_??.xml; se User\\ non ne ha, quelli inclusi nel programma.
+        Restituisce {codice lingua: percorso}.
         """
         patterns = [self.names.menu_template]
         if self.kind == KIND_PY:
@@ -261,6 +267,18 @@ class Layout:
                         and low.startswith(head.casefold()) and low.endswith(tail.casefold())):
                     lang = entry[len(head):len(head) + 2]
                     found.setdefault(lang.lower(), ntpath.join(self.user_dir, entry))
+        if self.kind == KIND_PY and not found:
+            head, tail = PY_NAMES.menu_template.split('{0}')
+            try:
+                bundled = sorted(os.listdir(BUNDLED_TEMPLATES_DIR), key=str.casefold)
+            except OSError:
+                bundled = []
+            for entry in bundled:
+                low = entry.casefold()
+                if (len(entry) == len(head) + 2 + len(tail)
+                        and low.startswith(head) and low.endswith(tail)):
+                    found[entry[len(head):len(head) + 2].lower()] = os.path.join(
+                        BUNDLED_TEMPLATES_DIR, entry)
         return found
 
     # --- Globals.RelativeToAbsolute & co. -----------------------------------
@@ -297,6 +315,20 @@ def detect_layout(root_dir: str) -> Layout:
         drive = DRIVE_DIRS[0]           # nessuna delle due: si crea py-Drive\
     return Layout(root_dir=root_dir, kind=kind, names=names,
                   data_name=name, drive_name=drive)
+
+
+def ensure_launcher_cfg(drive_dir: str, name: str) -> bool:
+    """Crea <drive_dir>\\<name> (py-Launch.cfg o X-Launcher.cfg) se manca.
+
+    Stesso contenuto di InitializeEnvironment; restituisce True se l'ha creato.
+    """
+    target = ntpath.join(drive_dir, name)
+    if os.path.isfile(target):
+        return False
+    os.makedirs(drive_dir, exist_ok=True)
+    with open(target, 'w', encoding='utf-8', newline='') as f:
+        f.write(''.join(line + '\r\n' for line in LAUNCHER_CFG_LINES))
+    return True
 
 
 def initialize_environment(layout: Layout) -> list[str]:

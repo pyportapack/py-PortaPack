@@ -68,7 +68,7 @@ def current_culture(options: Options | None) -> str:
 
 
 def bundled_file(culture: str) -> str:
-    return os.path.join(BUNDLED_DIR, f'winPenPack.{culture}.ini')
+    return os.path.join(BUNDLED_DIR, f'py-PortaPack.{culture}.ini')
 
 
 def language_file(layout: Layout | None, culture: str) -> str:

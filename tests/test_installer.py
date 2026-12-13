@@ -110,6 +110,9 @@ class TestInstall(Base):
         layout = detect_layout(self.root)
         installer.install(self.py_zip(), layout)
         self.assertTrue(os.path.isfile(os.path.join(layout.data_dir, 'XDrive', 'py-Demo.exe')))
+        names = os.listdir(os.path.join(layout.data_dir, 'XDrive'))
+        self.assertIn('py-Launch.cfg', names)          # solo il cfg dei launcher py-
+        self.assertNotIn('X-Launcher.cfg', names)
 
     def test_x_software(self):
         path = self.zip('X-Demo_1.0.zip', {
@@ -124,6 +127,9 @@ class TestInstall(Base):
         result = installer.install(path, self.layout, culture='en')
         drive, data = self.layout.drive_dir, self.layout.data_dir
         self.assertTrue(os.path.isfile(os.path.join(drive, 'X-Demo.exe')))
+        with open(os.path.join(drive, 'X-Launcher.cfg'), 'rb') as f:
+            cfg = f.read()
+        self.assertIn(b'Root=..\r\n', cfg)            # i launcher X- trovano Bin\
         self.assertTrue(os.path.isfile(os.path.join(drive, 'en', 'X-Demo.ini')))
         self.assertTrue(os.path.isfile(os.path.join(drive, 'it', 'X-Demo.ini')))
         self.assertTrue(os.path.isfile(os.path.join(data, 'Bin', 'Demo', 'demo.exe')))

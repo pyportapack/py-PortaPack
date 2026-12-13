@@ -240,5 +240,44 @@ class TestVbCompat(unittest.TestCase):
         self.assertEqual(V.net_trim('\u00a0 a \r\n'), 'a')
 
 
+
+class TestBundledNames(unittest.TestCase):
+    """Modelli del menu e file di lingua inclusi, con i nomi di py-PortaPack."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_bundled_templates_for_py_layout(self):
+        lay = P.detect_layout(self.tmp)
+        P.initialize_environment(lay)
+        found = lay.menu_templates()
+        self.assertEqual(sorted(found), ['en', 'es', 'it', 'sv'])
+        for path in found.values():
+            self.assertTrue(os.path.basename(path).startswith('py-portapack_'))
+            with open(path, encoding='utf-8') as f:
+                self.assertNotIn('winpenpack', f.read().lower())
+
+    def test_user_templates_win(self):
+        lay = P.detect_layout(self.tmp)
+        P.initialize_environment(lay)
+        own = os.path.join(lay.user_dir, 'py-portapack_it.xml')
+        open(own, 'w').close()
+        self.assertEqual(lay.menu_templates(), {'it': own})
+
+    def test_no_bundled_templates_for_winpenpack(self):
+        os.makedirs(os.path.join(self.tmp, 'winPenPack'))
+        lay = P.detect_layout(self.tmp)
+        P.initialize_environment(lay)
+        self.assertEqual(lay.menu_templates(), {})
+
+    def test_bundled_language_files(self):
+        from py_portapack.i18n import bundled_file
+        for culture in ('en', 'es', 'it', 'sv'):
+            self.assertTrue(os.path.isfile(bundled_file(culture)), culture)
+            self.assertTrue(os.path.basename(bundled_file(culture)).startswith('py-PortaPack.'))
+
 if __name__ == '__main__':
     unittest.main()

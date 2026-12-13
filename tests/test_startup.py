@@ -186,5 +186,64 @@ class TestDropFromExplorer(unittest.TestCase):
         notice.assert_called_with('MSG_MULTI_DRAG_NOT_ALLOWED')
 
 
+
+@unittest.skipIf(QApplication is None, 'PySide6 non installato')
+class TestTreeMove(unittest.TestCase):
+    """Spostamenti nell'albero (MoveNode, regole di m_DragOverFromNodeEx)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        from PySide6.QtWidgets import QAbstractItemView
+        from py_portapack.app import build_context
+        from py_portapack.model import MenuItem, MenuNode
+        from py_portapack.ui.main_window import MainWindow
+        self.Pos = QAbstractItemView.DropIndicatorPosition
+        self.tmp = tempfile.mkdtemp()
+        self.ctx = build_context(self.tmp, True)
+        self.win = MainWindow(self.ctx)
+        self.cat = MenuNode('Categoria')
+        self.sub = MenuNode('Sotto')
+        self.prog = MenuItem('Programma')
+        for comp in (self.cat, self.prog):
+            self.win.tree.setCurrentItem(None)
+            self.win.insert_component(comp, None, self.win.tree.topLevelItemCount())
+        self.win.insert_component(self.sub, self.item(self.cat), 0)
+        self.root = self.ctx.doc.root
+
+    def tearDown(self):
+        self.win.quitting = True
+        self.win.tray.hide()
+        self.win.deleteLater()
+        self.app.processEvents()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def item(self, comp):
+        return self.win.find_item(comp)
+
+    def move(self, comp, target, pos):
+        return self.win.tree.move_item(self.item(comp), self.item(target) if target else None, pos)
+
+    def test_into_category(self):
+        self.assertTrue(self.move(self.prog, self.cat, self.Pos.OnItem))
+        self.assertEqual(self.cat.children, [self.sub, self.prog])
+        self.assertNotIn(self.prog, self.root.children)
+
+    def test_above_and_back_to_root(self):
+        self.assertTrue(self.move(self.prog, self.sub, self.Pos.AboveItem))
+        self.assertEqual(self.cat.children, [self.prog, self.sub])
+        self.assertTrue(self.move(self.prog, None, self.Pos.OnViewport))
+        self.assertIs(self.root.children[-1], self.prog)
+
+    def test_refused(self):
+        other = self.root.children[0]
+        self.assertFalse(self.move(self.cat, self.prog, self.Pos.OnItem))   # sotto una voce
+        self.assertFalse(self.move(self.cat, self.sub, self.Pos.OnItem))    # dentro se stessa
+        self.assertFalse(self.move(self.cat, self.cat, self.Pos.AboveItem))  # nessun cambio
+        self.assertIs(self.root.children[0], other)
+        self.assertEqual(self.cat.children, [self.sub])
+
 if __name__ == '__main__':
     unittest.main()

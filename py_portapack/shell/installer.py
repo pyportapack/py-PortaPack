@@ -22,6 +22,9 @@
 #      x-*.exe/.ini nella cartella dei launcher, english_users\x-*.ini in
 #      <launcher>\en\, il resto nella cartella dati; i file ReadMe* (tranne
 #      descrizione e proprieta'), readme.txt, src.zip... non si estraggono;
+#      se manca, X-Launcher.cfg viene creato accanto ai launcher: senza, i
+#      launcher X- in py-Drive\ cercherebbero Bin\ dentro py-Drive\ (i py-
+#      creano allo stesso modo solo py-Launch.cfg);
 #   3. Portable Software dell'originale (InstallPackedPortableSoftware):
 #      Bin\*\wppConfig.ini; tutto nella cartella dati;
 #   4. portatile nativo: ogni altro zip con almeno un .exe va in
@@ -54,7 +57,7 @@ from dataclasses import dataclass, field
 
 from ..model.inifile import IniFile
 from ..model.menu import MenuItem
-from ..model.paths import Layout
+from ..model.paths import Layout, ensure_launcher_cfg
 
 FILE_INI_PORTABLE = 'wppConfig.ini'
 FILE_INI_DESCRIPTION = 'wpp_description.txt'
@@ -62,6 +65,11 @@ FILE_INI_PROPERTY = 'wpp_property.ini'
 IGNORED_FILES = ('readme.txt', 'java_download.html', 'wpp_home.html', 'src.zip', 'warning.txt')
 ENGLISH_USERS = 'english_users'
 MENU_DATA = 'MenuData'                  # MenuItem.ReadFromIni: INI_SECTION
+# Ogni tipo di pacchetto crea, se manca, solo il cfg dei propri launcher
+# accanto agli exe (deciso il 12/12/2026): senza, un launcher prende come
+# radice la propria cartella e cerca Bin\ dentro py-Drive\.
+PY_LAUNCHER_CFG = 'py-Launch.cfg'
+X_LAUNCHER_CFG = 'X-Launcher.cfg'
 VERSION_RE = re.compile(r'[ _-]+v?\d.*$', re.I)
 
 
@@ -236,6 +244,7 @@ def install_py_software(zip_path: str, layout: Layout, step) -> InstallResult:
                 os.makedirs(target, exist_ok=True)
             else:
                 save_file_from_zip(zf, info, target)
+    ensure_launcher_cfg(drive_dir, PY_LAUNCHER_CFG)
     items = []
     for name in launchers:
         exe = os.path.join(drive_dir, name + '.exe')
@@ -284,6 +293,7 @@ def install_x_software(zip_path: str, layout: Layout, culture: str, step) -> Ins
                     names.append(os.path.splitext(file_name)[0])
             else:
                 save_file_from_zip(zf, info, os.path.join(data_dir, *parts))
+    ensure_launcher_cfg(drive_dir, X_LAUNCHER_CFG)
     if multi_language:
         os.makedirs(os.path.join(drive_dir, 'it'), exist_ok=True)
         for name in names:
