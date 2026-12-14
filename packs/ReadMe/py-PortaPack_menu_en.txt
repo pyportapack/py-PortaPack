@@ -67,6 +67,21 @@ The same menu comes in two forms:
 ------------
 
 ------
+1.0b3
+------
+[Fix]
+The alternative icons inside the exe always go in
+User\py-portapack_launcher\FolderIcons of the folder in use, also with
+winPenPack: no longer in User\winpenpack_launcher\FolderIcons. The copies
+left there by 1.0b2 (same content) are deleted at startup, and the menu
+entries that used them move to the new folder; different or changed icons
+stay.
+Documents set as the program (for example a PDF) open with the default
+program also when it is a Qt program like okular, which before gave the error
+"no Qt platform plugin could be initialized".
+
+
+------
 1.0b2
 ------
 [Add]

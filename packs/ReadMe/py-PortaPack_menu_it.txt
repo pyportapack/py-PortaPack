@@ -68,6 +68,21 @@ Esistono due forme dello stesso menu:
 -------------
 
 ------
+1.0b3
+------
+[Fix]
+Le icone alternative incluse nell'exe vanno sempre in
+User\py-portapack_launcher\FolderIcons della cartella in uso, anche con
+winPenPack: non piu' in User\winpenpack_launcher\FolderIcons. Le copie
+lasciate li' dalla 1.0b2 (uguali per contenuto) si cancellano all'avvio e le
+voci del menu che le usavano passano alla nuova cartella; le icone diverse o
+modificate restano.
+I documenti indicati come programma (per esempio un PDF) si aprono con il
+programma predefinito anche quando e' un programma Qt come okular, che prima
+dava l'errore "no Qt platform plugin could be initialized".
+
+
+------
 1.0b2
 ------
 [Add]
