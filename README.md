@@ -77,6 +77,7 @@ avvia `py-<Nome>.exe`.
 |---|---|
 | `py_portapack/` | il menu: `model/` (menu XML, opzioni INI, percorsi, backup, ricerca; solo libreria standard), `shell/` (avvio dei programmi, recenti), `ui/` (finestra e tray, PySide6), `i18n.py` e `lang/` (le 4 lingue originali) |
 | `packs/` | i pack della suite: [`build_pack.bat`](packs/README.md), una cartella con `pack.ini` per ogni pack (Menu, Essentials, Standard, Giga) e `ReadMe/`, le note messe accanto al menu |
+| `sourceforge/` | `README.md` della cartella principale dei file su SourceForge e `description.md`, i testi da incollare nella descrizione del progetto |
 | `tests/` | test automatici (`python -m unittest`) |
 | `icon/`, `alternative-icons/` | icona del progetto (azzurro_py-PortaPack) e icone alternative |
 
@@ -150,6 +151,7 @@ extract it and run `py-<Name>.exe`.
 |---|---|
 | `py_portapack/` | the menu: `model/` (menu XML, INI options, paths, backups, search; standard library only), `shell/` (launching, recent items), `ui/` (window and tray, PySide6), `i18n.py` and `lang/` (the 4 original languages) |
 | `packs/` | the suite packs: [`build_pack.bat`](packs/README.md), one folder with a `pack.ini` per pack (Menu, Essentials, Standard, Giga) and `ReadMe/`, the notes placed next to the menu |
+| `sourceforge/` | the `README.md` of the SourceForge files root and `description.md`, the texts to paste into the project description |
 | `tests/` | automated tests (`python -m unittest`) |
 | `icon/`, `alternative-icons/` | project icon (azzurro_py-PortaPack) and alternative icons |
 

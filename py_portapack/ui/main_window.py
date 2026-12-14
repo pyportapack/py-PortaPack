@@ -75,7 +75,7 @@ import platform
 import zipfile
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer
+from PySide6.QtCore import QAbstractNativeEventFilter, QEvent, QPoint, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QCursor, QDrag, QFont, QIcon, QKeySequence
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox,
                                QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
@@ -91,6 +91,7 @@ from ..model.options import ACTION_CLICK_SHOW_MENU, ACTION_CLICK_SHOW_WINDOW, DE
 from ..model.search import search_items
 from ..shell import winapi
 from ..shell import installer
+from ..shell.hotkeys import WM_HOTKEY, HotKeyManager
 from ..shell.launch import ShellError
 from .icons import IconProvider, app_icon
 from .properties import CategoryDialog, GroupDialog, ProgramDialog
@@ -108,6 +109,27 @@ PORTABLE_EXTENSIONS = ('.exe', '.bat')
 HOME_URL = DEFAULT_HOME_PAGE
 QWIDGETSIZE_MAX = (1 << 24) - 1
 TAGLINE = 'Your portable software suite, powered by Python.'
+
+
+class HotKeyFilter(QAbstractNativeEventFilter):
+    """frmMain.WndProc: WM_HOTKEY -> la voce registrata con quell'id.
+
+    Le HotKey sono registrate senza finestra (hwnd NULL, vedi shell.hotkeys):
+    il messaggio arriva alla coda del thread e Qt lo passa ai filtri.
+    """
+
+    def __init__(self, window: 'MainWindow'):
+        super().__init__()
+        self.window = window
+
+    def nativeEventFilter(self, event_type, message):
+        if bytes(event_type) in (b'windows_generic_MSG', b'windows_dispatcher_MSG'):
+            msg = ctypes.wintypes.MSG.from_address(int(message))
+            if msg.message == WM_HOTKEY:
+                hotkey_id = int(msg.wParam)
+                QTimer.singleShot(0, lambda: self.window.on_hotkey(hotkey_id))
+                return True, 0
+        return False, 0
 
 
 def count_components(root: MenuNode) -> tuple[int, int]:
@@ -305,6 +327,12 @@ class MainWindow(QMainWindow):
         self.load_tree()
         self.restore_layout()
         self.apply_options(startup=True)
+        # ProcessGlobalHotKey: RegisterAll dopo il caricamento dell'albero.
+        self.hotkeys = HotKeyManager()
+        self._hotkey_signature = None
+        self.hotkey_filter = HotKeyFilter(self)
+        QApplication.instance().installNativeEventFilter(self.hotkey_filter)
+        self.register_hotkeys()
 
     # ------------------------------------------------------------------
     # Testi
@@ -450,6 +478,44 @@ class MainWindow(QMainWindow):
         self.rebuild_tray_items()
         self.update_stats()
         self.update_actions()
+        self.refresh_hotkeys()
+
+    # ------------------------------------------------------------------
+    # HotKey globali (ProcessGlobalHotKey)
+    # ------------------------------------------------------------------
+    def hotkey_signature(self) -> tuple:
+        """Le voci con HotKey e i loro tasti: se cambiano si registra di nuovo."""
+        return tuple((id(c), c.hotkey_modifier, c.hotkey_code) for c in self.root.walk()
+                     if isinstance(c, MenuItem) and c.leaf_type == LeafType.ITEM and c.hotkey)
+
+    def register_hotkeys(self) -> None:
+        """RegisterAll; gli errori in un solo messaggio (MSG_ErrorOnRegisterHotKey)."""
+        if getattr(self, 'hotkeys', None) is None:
+            return
+        errors: list[str] = []
+        self.hotkeys.register_all(self.root, self.options.active_hotkey, self.ctx.first_instance,
+                                  lambda item, exc: errors.append(f'{item.text}: {exc}'))
+        self._hotkey_signature = self.hotkey_signature()
+        if errors:
+            QMessageBox.critical(self, self.windowTitle(),
+                                 self.lang.message('MSG_ErrorOnRegisterHotKey',
+                                                   'Error on register HotKey')
+                                 + '\n\n' + '\n'.join(errors))
+
+    def refresh_hotkeys(self) -> None:
+        """TreeNodeComponent: cambiano HotKey, HotKeyModifier o HotKeyCode."""
+        if getattr(self, 'hotkeys', None) is None:
+            return
+        if self.hotkey_signature() != self._hotkey_signature:
+            self.register_hotkeys()
+
+    def on_hotkey(self, hotkey_id: int) -> None:
+        """WndProc: WM_HOTKEY -> ExecuteItem(voce, False)."""
+        if self.quitting:
+            return
+        item = self.hotkeys.retrieve_item(hotkey_id)
+        if item is not None:
+            self.execute_item(item)
 
     def update_actions(self) -> None:
         """ConcreteXxxProcessor.JustEnableItems."""
@@ -1188,13 +1254,17 @@ class MainWindow(QMainWindow):
             self.options_dialog.activateWindow()
             return
         from .options_dialog import OptionsDialog
-        self.options_dialog = OptionsDialog(self.ctx, self)
+        self.options_dialog = dialog = OptionsDialog(self.ctx, self)
         try:
-            accepted = self.options_dialog.exec()
+            accepted = dialog.exec()
         finally:
             self.options_dialog = None
         if accepted:
             self.apply_options()
+            if dialog.hotkey_changed:           # Recalc All HotKeys
+                self.register_hotkeys()
+            if dialog.subst_skipped:
+                self.show_unable_subst(dialog.subst_skipped)
         if not self.isActiveWindow() and self.options.main_on_top:
             self.setWindowOpacity(self.options.opacity)
         else:
@@ -1389,6 +1459,8 @@ class MainWindow(QMainWindow):
             return
         self.quitting = True
         self.save_layout()
+        if getattr(self, 'hotkeys', None) is not None:
+            self.hotkeys.unregister_all()       # frmMain_FormClosed
         self.ctx.shutdown()
         self.tray.hide()
         QApplication.quit()
@@ -1418,9 +1490,16 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, self.windowTitle(),
                                 self.lang.message(key, defaults.get(key, key), *args))
 
+    def show_unable_subst(self, drives: list[str]) -> None:
+        """SubstController: MSG_UNABLE_SUBST_DRIVES & " " & "X: Y: "."""
+        text = self.lang.message('MSG_UNABLE_SUBST_DRIVES', 'Unable to subst this drive/s:')
+        self.show_notice_text(text + ' ' + ''.join(d + ': ' for d in drives))
+
     def show_notice(self, key: str, *args) -> None:
         """NotifyQueuer.Notify: fumetto dall'icona nella tray."""
-        text = self.lang.message(key, key, *args)
+        self.show_notice_text(self.lang.message(key, key, *args))
+
+    def show_notice_text(self, text: str) -> None:
         if self.tray.isVisible():
             self.tray.showMessage(self.windowTitle(), text, QSystemTrayIcon.MessageIcon.Information)
 

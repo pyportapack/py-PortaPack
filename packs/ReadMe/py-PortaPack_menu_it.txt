@@ -68,6 +68,25 @@ Esistono due forme dello stesso menu:
 -------------
 
 ------
+1.0b1
+------
+[Add]
+HotKey globali dei programmi (Opzioni > Avanzate > Attiva HotKey e la
+combinazione nelle Proprietà di ogni programma).
+Unità virtuali (subst) dalla linguetta Drives Virtuali delle Opzioni: si
+montano all'avvio e, se "Lascia i drives montati alla chiusura" è spento, si smontano
+alla chiusura; con "Applica anche come Amministratore" valgono anche per i programmi
+avviati come amministratore (chiede il permesso a Windows).
+L'etichetta dell'exe è "py-PortaPack Menu - Your portable software suite,
+powered by Python".
+
+[Nota]
+Le esecuzioni automatiche dei programmi (all'avvio, all'avvio se non attivo,
+alla chiusura) funzionavano già dalla 1.0a1. "Crea in automatico
+Autorun.inf" viene solo salvata, come nell'originale.
+
+
+------
 1.0a1
 ------
 Prima versione di prova (alpha), da non usare ancora sui dati importanti.
