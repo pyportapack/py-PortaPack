@@ -310,6 +310,78 @@ class FolderIconsTest(TempRoot):
         self.assertEqual(P.install_folder_icons(layout, os.path.join(self.root, 'nessuna')), [])
         self.assertFalse(os.path.isdir(layout.folder_icons_dir))
 
+    def _src(self, icons):
+        src = os.path.join(self.root, 'src')
+        os.makedirs(src, exist_ok=True)
+        for name, data in icons:
+            with open(os.path.join(src, name), 'wb') as f:
+                f.write(data)
+        return src
+
+    def test_con_winpenpack_le_icone_vanno_in_winpenpack(self):
+        self.mkdir('winPenPack')
+        src = self._src((('oro.ico', b'oro'),))
+        layout = P.detect_layout(self.root)
+        self.assertEqual(layout.kind, P.KIND_WPP)
+        self.assertEqual(layout.folder_icons_dir, ntpath.join(
+            self.root, 'winPenPack', 'User', 'py-portapack_launcher', 'FolderIcons'))
+        self.assertEqual(P.install_folder_icons(layout, src), [])
+        self.assertTrue(os.path.isfile(os.path.join(layout.folder_icons_dir, 'oro.ico')))
+        self.assertFalse(os.path.isdir(os.path.join(layout.user_dir, 'FolderIcons')))
+        self.assertFalse(os.path.exists(os.path.join(self.root, 'py-PortaPack')))
+        self.assertEqual(P.detect_layout(self.root).kind, P.KIND_WPP)
+
+    def test_con_py_portapack_niente_pulizia(self):
+        self.mkdir('py-PortaPack')
+        layout = P.detect_layout(self.root)
+        self.assertEqual(layout.folder_icons_dir, ntpath.join(layout.user_dir, 'FolderIcons'))
+        self.assertIsNone(layout.wpp_folder_icons_dir)
+
+    def test_copie_identiche_in_winpenpack(self):
+        wpp = self.mkdir('winPenPack', 'User', 'winpenpack_launcher', 'FolderIcons')
+        src = self._src((('oro.ico', b'oro'), ('verde.ico', b'verde')))
+        for name, data in (('oro.ico', b'oro'), ('verde.ico', b'mia'),
+                           ('copia di oro.ico', b'oro'), ('altra.ico', b'altra')):
+            with open(os.path.join(wpp, name), 'wb') as f:
+                f.write(data)
+        layout = P.detect_layout(self.root)
+        P.install_folder_icons(layout, src)
+        moved = P.duplicate_wpp_folder_icons(layout, src)
+        py_oro = ntpath.join(layout.folder_icons_dir, 'oro.ico')
+        self.assertEqual(moved, {ntpath.join(wpp, 'copia di oro.ico'): py_oro,
+                                 ntpath.join(wpp, 'oro.ico'): py_oro})
+        self.assertEqual(P.remove_files(moved), [])
+        self.assertEqual(sorted(os.listdir(wpp)), ['altra.ico', 'verde.ico'])
+
+    def test_icona_py_modificata_non_cancella(self):
+        wpp = self.mkdir('winPenPack', 'User', 'winpenpack_launcher', 'FolderIcons')
+        src = self._src((('oro.ico', b'oro'),))
+        with open(os.path.join(wpp, 'oro.ico'), 'wb') as f:
+            f.write(b'oro')
+        layout = P.detect_layout(self.root)
+        py = self.mkdir('winPenPack', 'User', 'py-portapack_launcher', 'FolderIcons')
+        with open(os.path.join(py, 'oro.ico'), 'wb') as f:
+            f.write(b'mia')
+        self.assertEqual(P.duplicate_wpp_folder_icons(layout, src), {})
+
+    def test_voci_del_menu_spostate(self):
+        from py_portapack.model.menu import MenuItem, MenuNode
+        wpp = self.mkdir('winPenPack', 'User', 'winpenpack_launcher', 'FolderIcons')
+        old = ntpath.join(wpp, 'oro.ico')
+        new = ntpath.join(self.root, 'winPenPack', 'User', 'py-portapack_launcher',
+                          'FolderIcons', 'oro.ico')
+        root = MenuNode('radice')
+        cat = MenuNode('Giochi')
+        cat.icon_source_path = P.absolute_to_relative(old, self.root)
+        item = MenuItem('x')
+        item.icon_source_path = 'Bin\\x.exe'
+        cat.children.append(item)
+        root.children.append(cat)
+        self.assertTrue(P.retarget_icons(root, {old: new}, self.root))
+        self.assertEqual(cat.icon_source_path, P.absolute_to_relative(new, self.root))
+        self.assertEqual(item.icon_source_path, 'Bin\\x.exe')
+        self.assertFalse(P.retarget_icons(root, {old: new}, self.root))
+
     def test_icone_del_repository(self):
         from py_portapack.app import folder_icons_source
         names = os.listdir(folder_icons_source())

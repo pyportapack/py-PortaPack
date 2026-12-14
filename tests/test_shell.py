@@ -232,6 +232,57 @@ class TestItemShell(ShellBase):
             self.shell.open_program_folder(self.item(os.path.join(self.tmp, 'no', 'x.exe')))
 
 
+
+class TestChildEnvironment(unittest.TestCase):
+    """winapi.child_environment (1.0b3): niente variabili Qt del menu ai figli."""
+
+    def setUp(self):
+        import sys
+        from unittest import mock
+        self.meipass = r'C:\Temp\_MEI12345'
+        self.patches = [mock.patch.object(sys, 'frozen', True, create=True),
+                        mock.patch.object(sys, '_MEIPASS', self.meipass, create=True)]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+
+    def test_exe(self):
+        from py_portapack.shell import winapi
+        env = winapi.child_environment({
+            'QT_PLUGIN_PATH': self.meipass + r'\PySide6\plugins',
+            'QML2_IMPORT_PATH': 'x',
+            'Path': self.meipass + '\\PySide6;C:\\Windows;C:\\_mei12345\\..\\Temp\\_MEI12345\\;'
+                    'C:\\Temp\\_MEI123456',
+            '_PYI_ARCHIVE_FILE': 'a', 'OTHER': 'y'})
+        self.assertEqual(env, {'Path': 'C:\\Windows;C:\\Temp\\_MEI123456', 'OTHER': 'y',
+                               'PYINSTALLER_RESET_ENVIRONMENT': '1'})
+
+    def test_sorgenti(self):
+        import sys
+        from py_portapack.shell import winapi
+        sys.frozen = False
+        env = {'QT_PLUGIN_PATH': 'q', 'PATH': 'p'}
+        self.assertEqual(winapi.child_environment(env), env)
+
+    def test_ambiente_ripristinato(self):
+        from unittest import mock
+        from py_portapack.shell import winapi
+        seen = {}
+
+        def fake(_info):
+            seen.update(os.environ)
+            return 1
+        with mock.patch.dict(os.environ, {'QT_PLUGIN_PATH': 'q'}), \
+                mock.patch.object(winapi.ctypes.windll.shell32, 'ShellExecuteExW', fake):
+            before = dict(os.environ)
+            winapi.shell_execute('nessun-file.pdf')
+            self.assertEqual(dict(os.environ), before)
+        self.assertNotIn('QT_PLUGIN_PATH', seen)
+        self.assertEqual(seen.get('PYINSTALLER_RESET_ENVIRONMENT'), '1')
+
 class TestMru(ShellBase):
     def leaves(self, *names):
         return [MenuItem(n) for n in names]
