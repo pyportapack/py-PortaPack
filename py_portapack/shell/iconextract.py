@@ -6,7 +6,7 @@
 # ------------------------------------------------------------------------------
 #
 #  Parte di py-PortaPack, clone Python del winPenPack Net Menu 2.9.71.2372.
-#  Clone Python (c) 2026 py-PortaPack contributors, modifiche dal dicembre 2026.
+#  Clone Python (c) 2026 Daniele Lolli (UncleDan) feat. Claude Code, modifiche dal dicembre 2026.
 #  Licenza GNU General Public License v3 o successiva: vedi il file LICENSE o
 #  https://www.gnu.org/licenses/.
 #

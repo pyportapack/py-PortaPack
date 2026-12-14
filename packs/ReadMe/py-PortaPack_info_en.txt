@@ -1,6 +1,6 @@
 ﻿---------------------------------------------------------------------
 py-PortaPack - Your portable software suite, powered by Python.
-Copyright (C) 2026 py-PortaPack contributors
+Copyright (C) 2026 Daniele Lolli (UncleDan) feat. Claude Code
 ---------------------------------------------------------------------
 
 https://pyportapack.github.io/
@@ -39,8 +39,8 @@ The project includes:
 py-PortaPack Menu and py-Launch are independent Python clones of winPenPack Net
 Menu and X-Launcher, born from the idea and the work of the winPenPack project
 (http://www.winpenpack.com/). They are not official winPenPack products and are
-not affiliated with the winPenPack Team. Code written with the help of an AI
-(Claude) and checked with automated tests.
+not affiliated with the winPenPack Team. By Daniele Lolli (UncleDan) feat.
+Claude Code, checked with automated tests.
 
 
 

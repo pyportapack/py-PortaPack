@@ -1,6 +1,6 @@
 ﻿---------------------------------------------------------------------
 py-PortaPack - Your portable software suite, powered by Python.
-Copyright (C) 2026 py-PortaPack contributors
+Copyright (C) 2026 Daniele Lolli (UncleDan) feat. Claude Code
 ---------------------------------------------------------------------
 
 https://pyportapack.github.io/
@@ -25,8 +25,7 @@ Indice
 
 1. py-PortaPack
 ---------------
-py-PortaPack contributors (https://github.com/pyportapack)
-Codice scritto con l'assistenza di un'IA (Claude).
+Daniele Lolli (UncleDan) feat. Claude Code (https://github.com/pyportapack)
 
 
 

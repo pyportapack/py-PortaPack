@@ -8,7 +8,7 @@
 #  Parte di py-PortaPack, clone Python del winPenPack Net Menu 2.9.71.2372.
 #  Autore originale: Roberto Bragaglia (lordjim60). Copyright originale
 #  (c) 2005-2018 Danilo Leggieri and winPenPack Development Team.
-#  Clone Python (c) 2026 py-PortaPack contributors, modifiche dal dicembre 2026.
+#  Clone Python (c) 2026 Daniele Lolli (UncleDan) feat. Claude Code, modifiche dal dicembre 2026.
 #  Licenza GNU General Public License v3 o successiva (come l'originale):
 #  vedi il file LICENSE o https://www.gnu.org/licenses/.
 #
@@ -113,7 +113,7 @@ class SplashScreen(QWidget):
         details = QVBoxLayout()
         small = QFont('Microsoft Sans Serif', 9)
         for name, text in (('Version', f'Version {VERSION}'),
-                           ('Copyright', '© 2026 py-PortaPack contributors')):
+                           ('Copyright', '© 2026 Daniele Lolli (UncleDan) feat. Claude Code')):
             label = QLabel(text, objectName=name)
             label.setFont(small)
             details.addWidget(label)

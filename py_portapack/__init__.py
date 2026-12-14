@@ -13,7 +13,7 @@
 #  Copyright originale .......... (c) 2005-2018 Danilo Leggieri and
 #                                 winPenPack Development Team
 #  Clone Python ................. py-PortaPack (https://github.com/pyportapack/py-PortaPack)
-#                                 (c) 2026 py-PortaPack contributors,
+#                                 (c) 2026 Daniele Lolli (UncleDan) feat. Claude Code,
 #                                 modifiche dal dicembre 2026
 #  Licenza ...................... GNU General Public License v3 o successiva
 #                                 (come l'originale)

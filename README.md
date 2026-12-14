@@ -29,13 +29,13 @@ them; py-MultiPack starts several side-by-side suites together.*
 > menu di winPenPack (winPenPack Net Menu), basati sul lavoro del progetto
 > [winPenPack](http://www.winpenpack.com/) (Danilo Leggieri, Gabriele
 > Tittonel, Roberto Bragaglia e winPenPack Development Team). Non sono prodotti
-> ufficiali di winPenPack. Codice scritto con l'assistenza di un'IA (Claude) e
+> ufficiali di winPenPack. Di Daniele Lolli (UncleDan) feat. Claude Code,
 > verificato con test automatici.
 >
 > *py-Launch and py-PortaPack are independent Python clones of X-Launcher and
 > of the winPenPack menu (winPenPack Net Menu), based on the work of the
-> winPenPack project. They are not official winPenPack products. Code written
-> with the help of an AI (Claude) and checked with automated tests.*
+> winPenPack project. They are not official winPenPack products. By Daniele
+> Lolli (UncleDan) feat. Claude Code, checked with automated tests.*
 
 ---
 
@@ -124,7 +124,8 @@ Altri comandi:
 py-PortaPack Menu è distribuito con la GNU General Public License v3 o
 successiva, come i sorgenti del menu originale: vedi [LICENSE](LICENSE).
 winPenPack Net Menu: Roberto Bragaglia (lordjim60), © 2005-2018 Danilo Leggieri
-e winPenPack Development Team; py-PortaPack © 2026 py-PortaPack contributors.
+e winPenPack Development Team; py-PortaPack © 2026 Daniele Lolli (UncleDan)
+feat. Claude Code.
 
 ---
 
@@ -196,5 +197,5 @@ py-Software package on SourceForge, to upload to `py-Software/`.
 py-PortaPack Menu is released under the GNU General Public License v3 or
 later, like the source code of the original menu: see [LICENSE](LICENSE).
 winPenPack Net Menu by Roberto Bragaglia (lordjim60), © 2005-2018 Danilo
-Leggieri and winPenPack Development Team; py-PortaPack © 2026 py-PortaPack
-contributors.
+Leggieri and winPenPack Development Team; py-PortaPack © 2026 Daniele Lolli
+(UncleDan) feat. Claude Code.
