@@ -65,6 +65,7 @@ CATEGORIES = {
     'py-MameCommander': ('Giochi', 'Emulatori'),
     'py-MPC-HC': ('Multimedia', 'Lettori multimediali'),
     'py-OBS-Studio': ('Multimedia', 'Registrazione video'),
+    'py-PuTTY': ('Internet', 'Controllo remoto'),
     'py-SciTE': ('Sviluppo/Web', 'Editor testuali/esadecimali'),
     'py-Supremo': ('Internet', 'Controllo remoto'),
     'py-Terminals': ('Internet', 'Controllo remoto'),
