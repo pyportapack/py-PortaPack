@@ -85,6 +85,21 @@ class AppContext:
         if self.options.active_autorun:
             # FEDELTA': ProcessStarter.OnStop parte anche nella seconda istanza.
             self.shell.autorun(self.doc.root, on_start=False)
+        # MyApplication_Shutdown: SubstController.OnStop.
+        from .shell import subst
+        try:
+            subst.on_stop(self.options, self.layout.user_dir)
+        except OSError as exc:
+            self.errors.append(str(exc))
+
+    def start_subst(self) -> list[str]:
+        """MyApplication_Startup: SubstController.OnStart (unita' da segnalare)."""
+        from .shell import subst
+        try:
+            return subst.on_start(self.options, self.layout.user_dir, self.layout.root_dir)
+        except OSError as exc:
+            self.errors.append(str(exc))
+            return []
 
 
 def default_root() -> str:
@@ -166,6 +181,7 @@ def main(argv: list[str] | None = None) -> int:
             time.sleep(0.015)
 
     ctx = build_context(root, first, choose_template, show_splash)
+    unable_subst = ctx.start_subst()
     from .ui.startup import install_qt_translator
     install_qt_translator(app, ctx.lang.culture)
     from .ui.main_window import MainWindow
@@ -182,6 +198,8 @@ def main(argv: list[str] | None = None) -> int:
         window.close_splash()
     if not first:
         window.show_notice('MSG_SECOND_ISTANCE')
+    if unable_subst:
+        window.show_unable_subst(unable_subst)
     code = app.exec()
     ctx.shutdown()
     return code

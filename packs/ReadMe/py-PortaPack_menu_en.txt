@@ -67,6 +67,25 @@ The same menu comes in two forms:
 ------------
 
 ------
+1.0b1
+------
+[Add]
+Global program HotKeys (Options > Advanced > Enable hotkey, and the key
+combination in each program's Properties).
+Virtual drives (subst) from the Virtual Drives tab of the Options: they are
+mounted at startup and, when "Leave drives mounted on exit" is off, removed on close;
+with "Apply also as Admin" they are visible to programs started as
+administrator too (Windows asks for permission).
+The exe label is "py-PortaPack Menu - Your portable software suite, powered
+by Python".
+
+[Note]
+Automatic program runs (at startup, at startup if not running, on close)
+already worked in 1.0a1. "Create Autorun.inf automatically" is only saved, as
+in the original.
+
+
+------
 1.0a1
 ------
 First test (alpha) release: do not use it on important data yet.

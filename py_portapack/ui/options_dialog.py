@@ -35,7 +35,8 @@
 #     (come COptions.ShowAllCulture = False), col nome nella loro lingua;
 #   - i drive virtuali si modificano in una tabella (lettera, cartella)
 #     invece del controllo SubstDrivesList; vengono salvati nell'INI come
-#     nell'originale, il montaggio dei drive arriva con M4 (PIANO.md).
+#     nell'originale e, se l'elenco cambia, OK smonta i vecchi e monta i nuovi
+#     (SubstVerify: SubstController.OnStop(True), 1,5 s, OnStart).
 #
 # ------------------------------------------------------------------------------
 """OptionsDialog (frmOption): le opzioni del menu."""
@@ -45,6 +46,7 @@ from __future__ import annotations
 import ntpath
 import os
 import string
+import time
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QLocale, Qt
@@ -58,7 +60,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
 from ..i18n import lang_dir_files
 from ..model.backup import clear_backup
 from ..model.paths import absolute_to_meta_relative, absolute_to_relative, relative_to_absolute
-from ..shell import autostart
+from ..shell import autostart, subst
 from .icons import app_icon
 
 if TYPE_CHECKING:                       # pragma: no cover
@@ -82,6 +84,8 @@ class OptionsDialog(QDialog):
         self.setWindowFlag(Qt.WindowType.WindowContextHelpButtonHint, False)
         self.tray_icon = self.options.tray_icon_path      # m_sTrayIcon (assoluto)
         self.subst_changed = False
+        self.subst_skipped: list[str] = []                # unita' da segnalare dopo OK
+        self.hotkey_changed = False
 
         self.tabs = QTabWidget()
         self.tabs.setObjectName('TabControl')
@@ -417,9 +421,13 @@ class OptionsDialog(QDialog):
         o.subst_also_as_admin = self.chkSubstAlsoAsAdmin.isChecked()
         o.leave_drives_on_exit = self.chkLeaveDrivesOnExit.isChecked()
         if self.subst_changed:                          # SubstVerify
+            user_dir = self.ctx.layout.user_dir
+            subst.on_stop(o, user_dir, execute_anyway=True)
+            time.sleep(1.5)                             # Thread.Sleep(1500)
             o.subst_clear()
             for drive, path in self.drive_rows():
                 o.set_subst_path(drive, absolute_to_meta_relative(path, self.current_dir))
+            self.subst_skipped = subst.on_start(o, user_dir, self.current_dir)
             self.subst_changed = False
         self.accept()
 

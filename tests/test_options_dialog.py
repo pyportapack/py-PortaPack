@@ -60,6 +60,13 @@ class TestOptionsDialog(unittest.TestCase):
         self.autostart.allowed.return_value = True
         self.autostart.enabled.return_value = False
         self.addCleanup(patcher.stop)
+        patcher = mock.patch('py_portapack.ui.options_dialog.subst')
+        self.subst = patcher.start()
+        self.subst.on_start.return_value = []
+        self.addCleanup(patcher.stop)
+        patcher = mock.patch('py_portapack.ui.options_dialog.time.sleep')
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def tearDown(self):
         self.win.quitting = True
@@ -159,11 +166,47 @@ class TestOptionsDialog(unittest.TestCase):
                         return_value=folder):
             dlg.add_drive()
         self.assertEqual(dlg.drive_rows(), [('X:', folder)])
+        self.subst.on_start.return_value = ['X']
         dlg.on_ok()
+        # SubstVerify: smonta con l'elenco vecchio, salva, monta il nuovo.
+        user_dir = self.ctx.layout.user_dir
+        self.subst.on_stop.assert_called_once_with(self.ctx.options, user_dir, execute_anyway=True)
+        self.subst.on_start.assert_called_once_with(self.ctx.options, user_dir, self.tmp)
+        self.assertEqual(dlg.subst_skipped, ['X'])
         self.assertEqual(self.ctx.options.subst_drives(), ['X'])
         self.assertEqual(self.ctx.options.subst_path('X'), r'$ASuite\Docs')
         dlg = self.dialog()                                  # riletti dall'INI
         self.assertEqual(dlg.drive_rows(), [('X:', folder)])
+
+    def test_unchanged_drives_do_not_touch_subst(self):
+        dlg = self.dialog()
+        dlg.on_ok()
+        self.subst.on_stop.assert_not_called()
+        self.subst.on_start.assert_not_called()
+
+    def test_hotkeys_follow_options_and_items(self):
+        from py_portapack.model import MenuItem
+        from py_portapack.shell.hotkeys import HotKeyManager
+        from tests.test_hotkeys_subst import FakeApi
+        api = FakeApi()
+        self.win.hotkeys = HotKeyManager(api)
+        item = next(c for c in self.win.root.walk() if isinstance(c, MenuItem))
+        item.hotkey, item.hotkey_modifier, item.hotkey_code = True, 3, 5
+        self.win.tree_changed(rebuild_model=False)          # ActiveHotKey spento
+        self.assertEqual(api.registered, {})
+        dlg = self.dialog()
+        dlg.chkActiveHotKey.setChecked(True)
+        dlg.on_ok()
+        self.assertTrue(dlg.hotkey_changed)
+        self.win.register_hotkeys()                         # come show_options dopo OK
+        self.assertEqual(list(api.registered.values()), [(3, ord('F'))])
+        hotkey_id = next(iter(api.registered))
+        with mock.patch.object(self.win, 'execute_item') as run:
+            self.win.on_hotkey(hotkey_id)
+        run.assert_called_once_with(item)
+        item.hotkey_code = 6                                # cambia il tasto: si registra di nuovo
+        self.win.tree_changed(rebuild_model=False)
+        self.assertEqual(list(api.registered.values()), [(3, ord('G'))])
 
     def test_menu_actions_present(self):
         names = [a.objectName() for a in self.win.tree_menu.actions()]
