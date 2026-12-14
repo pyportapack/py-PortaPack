@@ -11,8 +11,10 @@ Uso (di solito tramite build_pack.bat):
 Ogni pack ha una cartella in packs\\ con il suo pack.ini (impostazioni di
 build, non distribuite), come i progetti di py-Software con build.ini:
 
-    packs\\Personal\\pack.ini    solo la struttura pronta, senza programmi
-    packs\\Standard\\pack.ini    struttura e una scelta di programmi
+    packs\\Menu\\pack.ini        solo il menu e la struttura, senza programmi
+    packs\\Essentials\\pack.ini  i programmi essenziali
+    packs\\Standard\\pack.ini    i programmi di winPenPack 4.5.1
+    packs\\Giga\\pack.ini        predisposto (per ora uguale a Standard)
 
 pack.ini:
 
@@ -34,12 +36,16 @@ Il risultato, in dist\\packs\\ (o --out):
 
     py-PortaPack_<Nome>_<Version>_win64\\      la cartella del pack
         py-PortaPack.exe                       il menu (se c'e', vedi --menu)
+        ReadMe\\                               le note del pack (packs\\ReadMe\\)
         py-PortaPack\\                          Bin, User, Lib, Documents, ...
             py-Drive\\py-Launch.cfg             come lo crea il menu
             py-Drive\\py-<Nome>.exe / .ini      i launcher dei pacchetti
             ReadMe\\<pacchetto>\\               le note di ogni pacchetto
             User\\py-portapack_launcher\\py-portapack.xml   menu con i programmi
     py-PortaPack_<Nome>_<Version>_win64.zip    lo stesso, compresso
+
+Con la build onedir del menu (--menu dist\\onedir\\py-PortaPack.exe) il nome
+diventa py-PortaPack_<Nome>_<Version>_onedir_win64.
 
 I pacchetti sono gli zip di build_custom di py-Launch
 (py-<Nome>_<versione>_win64|win32_rev<N>[_launcher].zip, senza i .source.zip):
@@ -93,6 +99,9 @@ PACKAGE_DIRS = ('Bin', 'User', 'Lib')
 README_DIR = 'ReadMe'
 PACKAGE_RE = re.compile(r'_win(64|32)_rev\d+(_launcher)?\.zip$', re.I)
 PORTABLE_DIR = 'portable'               # <packages>\\portable\\<Nome>\\
+# Note del pack (packs\\ReadMe\\), copiate in ReadMe\\ accanto al menu come
+# ReadMe\\ di wpp_menu_net_2.9.71.zip; %VERSION% diventa la versione del pack.
+PACK_README = os.path.join(PACKS, 'ReadMe')
 
 
 class PackError(Exception):
@@ -138,7 +147,13 @@ class Pack:
 
     @property
     def base_name(self) -> str:
-        return f'py-PortaPack_{self.name}_{self.version}_win64'
+        return self.file_name()
+
+    def file_name(self, onedir: bool = False) -> str:
+        """Nome della cartella e dello zip; con la build onedir del menu
+        (pacchetto a parte, per chi ha problemi di velocita') c'e' _onedir."""
+        variant = '_onedir' if onedir else ''
+        return f'py-PortaPack_{self.name}_{self.version}{variant}_win64'
 
 
 def find_pack(spec: str) -> Pack:
@@ -280,7 +295,12 @@ def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
           menu_exe: str | None = None, skip_missing: bool = False,
           make_zip: bool = True, log=print) -> str:
     """Crea il pack e restituisce la cartella (o lo zip, se make_zip)."""
-    target = os.path.join(out_dir, pack.base_name)
+    runtime = None
+    if menu_exe:
+        runtime = os.path.join(os.path.dirname(os.path.abspath(menu_exe)), MENU_RUNTIME)
+        if not os.path.isdir(runtime):
+            runtime = None
+    target = os.path.join(out_dir, pack.file_name(onedir=runtime is not None))
     if os.path.exists(target):
         shutil.rmtree(target)
     os.makedirs(target)
@@ -293,11 +313,11 @@ def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
     if menu_exe:
         shutil.copy2(menu_exe, os.path.join(target, MENU_EXE))
         # Build onedir: il runtime accanto all'exe va copiato con lui.
-        runtime = os.path.join(os.path.dirname(os.path.abspath(menu_exe)), MENU_RUNTIME)
-        if os.path.isdir(runtime):
+        if runtime:
             shutil.copytree(runtime, os.path.join(target, MENU_RUNTIME))
     else:
         log(f'[AVVISO] {MENU_EXE} non trovato: il pack non contiene il menu.')
+    copy_readme(pack, target)
 
     entries = []
     if (pack.software or pack.portable) and (not packages_dir or not os.path.isdir(packages_dir)):
@@ -350,6 +370,24 @@ def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
             for f in sorted(files):
                 zf.write(os.path.join(folder, f), os.path.join(rel, f))
     return zip_path
+
+
+def copy_readme(pack: Pack, target: str, source: str = PACK_README) -> None:
+    """Note del pack in ReadMe\\ accanto al menu (come wpp_menu_net)."""
+    if not os.path.isdir(source):
+        return
+    dest = os.path.join(target, README_DIR)
+    os.makedirs(dest, exist_ok=True)
+    for name in sorted(os.listdir(source)):
+        src = os.path.join(source, name)
+        if not os.path.isfile(src):
+            continue
+        with open(src, 'rb') as f:
+            data = f.read()
+        if name.lower().endswith(('.txt', '.html')):
+            data = data.replace(b'%VERSION%', pack.version.encode('ascii'))
+        with open(os.path.join(dest, name), 'wb') as f:
+            f.write(data)
 
 
 def main(argv: list[str] | None = None) -> int:

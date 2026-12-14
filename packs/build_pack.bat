@@ -1,13 +1,13 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem  py-PortaPack - build di un pack della suite (Personal, Standard, ...)
+rem  py-PortaPack - build di un pack della suite (Menu, Essentials, Standard, Giga)
 rem
 rem  Uso:
 rem    packs\build_pack.bat <Nome | cartella del pack> [opzioni]
 rem
 rem  Esempi (da Documents\GitHub\py-PortaPack):
 rem    packs\build_pack.bat --list            elenca i pack
-rem    packs\build_pack.bat Personal          solo la struttura pronta
+rem    packs\build_pack.bat Menu              solo il menu e la struttura
 rem    packs\build_pack.bat Standard --packages ..\py-Launch\dist\py-Software
 rem
 rem  Opzioni: --packages DIR, --menu FILE, --skip-missing, --no-zip, --out DIR

@@ -3,3 +3,5 @@
 tests/data/* binary
 *.bat text eol=crlf
 *.ini text eol=crlf
+# Note dei pack (ReadMe accanto al menu): UTF-8 con BOM e CRLF, come i file di testo di wPP.
+packs/ReadMe/* text eol=crlf

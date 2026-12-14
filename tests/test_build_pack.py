@@ -41,12 +41,17 @@ def write_ini(folder, text):
 class TestPackIni(unittest.TestCase):
     def test_repository_packs(self):
         packs = {p.name: p for p in bp.list_packs()}
-        self.assertIn('Personal', packs)
-        self.assertIn('Standard', packs)
-        self.assertEqual(packs['Personal'].software, [])
+        self.assertEqual(sorted(packs), ['Essentials', 'Giga', 'Menu', 'Standard'])
+        self.assertEqual(packs['Menu'].software, [])
+        self.assertEqual(packs['Menu'].portable, [])
         self.assertTrue(packs['Standard'].software)
-        self.assertEqual(packs['Personal'].base_name,
-                         f'py-PortaPack_Personal_{bp.VERSION}_win64')
+        self.assertIn('Notepad++', [n for n, _, _ in packs['Essentials'].portable])
+        # Giga e' predisposto: per ora gli stessi programmi di Standard.
+        self.assertEqual(packs['Giga'].software, packs['Standard'].software)
+        self.assertEqual(packs['Giga'].portable, packs['Standard'].portable)
+        self.assertEqual(packs['Menu'].base_name, f'py-PortaPack_Menu_{bp.VERSION}_win64')
+        self.assertEqual(packs['Menu'].file_name(onedir=True),
+                         f'py-PortaPack_Menu_{bp.VERSION}_onedir_win64')
 
     def test_defaults_and_keys(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -189,6 +194,32 @@ class TestBuild(unittest.TestCase):
             f.write(b'MZ')
         target = self.build(self.pack([]), menu_exe=exe)
         self.assertTrue(os.path.isdir(os.path.join(target, 'py-PortaPack-runtime', 'lang')))
+        self.assertEqual(os.path.basename(target), 'py-PortaPack_Prova_9_onedir_win64')
+
+    def test_readme_next_to_menu(self):
+        src = os.path.join(self.tmp.name, 'readme')
+        os.makedirs(src)
+        with open(os.path.join(src, 'py-PortaPack_menu_it.txt'), 'wb') as f:
+            f.write(b'Versione: %VERSION%\r\n')
+        with open(os.path.join(src, 'license_en.txt'), 'wb') as f:
+            f.write(b'GPL %VERSION%')
+        target = os.path.join(self.tmp.name, 'pack')
+        os.makedirs(target)
+        bp.copy_readme(self.pack([]), target, src)
+        with open(os.path.join(target, 'ReadMe', 'py-PortaPack_menu_it.txt'), 'rb') as f:
+            self.assertEqual(f.read(), b'Versione: 9\r\n')
+
+    def test_repository_readme(self):
+        target = self.build(self.pack([]))
+        names = os.listdir(os.path.join(target, 'ReadMe'))
+        for lang in ('it', 'en'):
+            for stem in ('authors', 'credits', 'license', 'py-PortaPack_info', 'py-PortaPack_menu'):
+                self.assertIn(f'{stem}_{lang}.txt', names)
+        self.assertIn('py-PortaPack_home.html', names)
+        with open(os.path.join(target, 'ReadMe', 'py-PortaPack_menu_en.txt'), encoding='utf-8-sig') as f:
+            text = f.read()
+        self.assertIn('Version: 9', text)
+        self.assertNotIn('%VERSION%', text)
 
     def test_missing_package(self):
         pack = self.pack([('py-VideoLAN', 'Multimedia'), ('py-Chrome', 'Internet')])

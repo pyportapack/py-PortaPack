@@ -54,13 +54,17 @@ clone of the winPenPack menu (winPenPack Net Menu).*
 ### Stato
 
 py-PortaPack Menu è il clone Python del menu di winPenPack: lo stesso menu ad
-albero, con icona nella tray, per cercare e avviare i programmi portatili. È in
-sviluppo e non ancora rilasciato:
+albero, con icona nella tray, per cercare e avviare i programmi portatili. La
+**1.0a1** è la prima versione di prova: si scarica da
+[SourceForge](https://sourceforge.net/projects/py-portapack/files/py-PortaPack/)
+o dalle [release di GitHub](https://github.com/pyportapack/py-PortaPack/releases)
+(`py-PortaPack_Menu_1.0a1_win64.zip`, oppure `_onedir_` se l'avvio dalla
+chiavetta è lento). Sito: https://pyportapack.github.io/
 
 | Fase | Contenuto | Stato |
 |---|---|---|
 | M1 | Modello dati: menu XML, opzioni INI, percorsi, backup | fatta |
-| M2 | Finestra principale (PySide6) | in corso: avvio, tray, recenti e ricerca fatti; finestre Proprietà e icone da fare |
+| M2 | Finestra principale (PySide6) | 1.0a1: albero, avvio, tray, recenti, ricerca, modifica, Proprietà, icone, Opzioni |
 | M3–M6 | Opzioni, integrazione con Windows, installazione software, release | da fare |
 
 Nel frattempo ogni programma si usa da solo: scarica il pacchetto da
@@ -72,7 +76,7 @@ avvia `py-<Nome>.exe`.
 | Cartella | Cosa contiene |
 |---|---|
 | `py_portapack/` | il menu: `model/` (menu XML, opzioni INI, percorsi, backup, ricerca; solo libreria standard), `shell/` (avvio dei programmi, recenti), `ui/` (finestra e tray, PySide6), `i18n.py` e `lang/` (le 4 lingue originali) |
-| `packs/` | i pack della suite: [`build_pack.bat`](packs/README.md) e una cartella con `pack.ini` per ogni pack (Personal, Standard; poi Starter e Giga) |
+| `packs/` | i pack della suite: [`build_pack.bat`](packs/README.md), una cartella con `pack.ini` per ogni pack (Menu, Essentials, Standard, Giga) e `ReadMe/`, le note messe accanto al menu |
 | `tests/` | test automatici (`python -m unittest`) |
 | `icon/`, `alternative-icons/` | icona del progetto (azzurro_py-PortaPack) e icone alternative |
 
@@ -127,10 +131,14 @@ e winPenPack Development Team; py-PortaPack © 2026 py-PortaPack contributors.
 ### Status
 
 py-PortaPack Menu is the Python clone of the winPenPack menu: the same tree
-menu, with a tray icon, to search and start the portable programs. It is under
-development and not released yet: the data model (M1) is done, the main window
-(M2) is in progress (launching, tray, recent items and search work; property
-dialogs and icons come next).
+menu, with a tray icon, to search and start the portable programs.
+**1.0a1** is the first test release: the data model (M1) is done and the main
+window (M2) has the tree, launching, tray, recent items, search, editing,
+properties, icons and the Options window. Download it from
+[SourceForge](https://sourceforge.net/projects/py-portapack/files/py-PortaPack/)
+or the [GitHub releases](https://github.com/pyportapack/py-PortaPack/releases)
+(`py-PortaPack_Menu_1.0a1_win64.zip`, or `_onedir_` if starting from the USB
+stick is slow). Site: https://pyportapack.github.io/
 
 In the meantime each program can be used on its own: download the package
 from [SourceForge](https://sourceforge.net/projects/py-portapack/files/),
@@ -141,7 +149,7 @@ extract it and run `py-<Name>.exe`.
 | Folder | Contents |
 |---|---|
 | `py_portapack/` | the menu: `model/` (menu XML, INI options, paths, backups, search; standard library only), `shell/` (launching, recent items), `ui/` (window and tray, PySide6), `i18n.py` and `lang/` (the 4 original languages) |
-| `packs/` | the suite packs: [`build_pack.bat`](packs/README.md) and one folder with a `pack.ini` per pack (Personal, Standard; later Starter and Giga) |
+| `packs/` | the suite packs: [`build_pack.bat`](packs/README.md), one folder with a `pack.ini` per pack (Menu, Essentials, Standard, Giga) and `ReadMe/`, the notes placed next to the menu |
 | `tests/` | automated tests (`python -m unittest`) |
 | `icon/`, `alternative-icons/` | project icon (azzurro_py-PortaPack) and alternative icons |
 

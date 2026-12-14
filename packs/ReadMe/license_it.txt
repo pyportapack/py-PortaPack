@@ -1,0 +1,28 @@
+﻿---------------------------------------------------------------------
+py-PortaPack - Your portable software suite, powered by Python.
+Copyright (C) 2026 py-PortaPack contributors
+---------------------------------------------------------------------
+
+https://pyportapack.github.io/
+https://github.com/pyportapack
+https://sourceforge.net/projects/py-portapack/
+Licenza: GNU General Public License v3 o successiva (license_it.txt)
+
+
+=====================================================
+Licenza: GNU General Public License v3 o successiva
+=====================================================
+
+py-PortaPack Menu è software libero: puoi ridistribuirlo e/o modificarlo
+secondo i termini della GNU General Public License pubblicata dalla Free
+Software Foundation, versione 3 della licenza o (a tua scelta) qualsiasi
+versione successiva.
+
+py-PortaPack Menu è distribuito nella speranza che sia utile, ma SENZA ALCUNA
+GARANZIA, nemmeno la garanzia implicita di COMMERCIABILITÀ o di IDONEITÀ PER UN
+PARTICOLARE SCOPO. Per i dettagli vedi la GNU General Public License.
+
+Il testo legale valido è quello inglese, nel file license_en.txt.
+Traduzioni non ufficiali: https://www.gnu.org/licenses/translations.html
+
+I componenti inclusi nell'eseguibile hanno le loro licenze: vedi credits_it.txt.

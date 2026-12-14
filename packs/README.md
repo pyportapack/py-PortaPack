@@ -13,10 +13,10 @@ se il pack li prevede, i programmi presi dai pacchetti di
 
 | Pack | Contenuto | Stato |
 |---|---|---|
-| **Personal** | solo la struttura pronta: menu e cartelle, senza programmi | pronto (manca l'exe del menu) |
+| **Menu** | solo il menu e la struttura delle cartelle, senza programmi, come `wpp_menu_net_2.9.71.zip` (anche in versione `_onedir`) | pubblicato dalla 1.0a1 |
+| **Essentials** | 7-Zip, FileZilla, Thunderbird, LibreOffice, SumatraPDF e Notepad++ (portatile nativo) | pronto in locale |
 | **Standard** | i programmi di winPenPack 4.5.1 (stesso ordine e categorie), con KeePassXC al posto di KeePass-1, Notepad++ al posto di SciTE e in più SumatraPDF; Cafe e MagicMailMonitor restano solo come pacchetti | pronto in locale (pacchetti pubblicati tranne py-Gimp, che non funziona ancora) |
-| **Starter** | 7-Zip, FileZilla, Thunderbird, LibreOffice e SumatraPDF | pronto in locale |
-| Giga | sarà valutato in futuro | — |
+| **Giga** | predisposto: per ora uguale a Standard, elenco da definire | da definire |
 
 Ogni pack ha una cartella con il suo `pack.ini` (impostazioni di build, non
 distribuite), come i progetti di py-Software hanno `build.ini`:
@@ -52,7 +52,8 @@ solo la libreria standard):
 
 ```bat
 packs\build_pack.bat --list
-packs\build_pack.bat Personal
+packs\build_pack.bat Menu
+packs\build_pack.bat Menu --menu dist\onedir\py-PortaPack.exe
 packs\build_pack.bat Standard --packages ..\py-Launch\dist\py-Software
 ```
 
@@ -69,6 +70,7 @@ e lo zip con lo stesso nome.
 
 ```
 py-PortaPack.exe                         il menu
+ReadMe\                                  note del pack in IT/EN (da packs\ReadMe\)
 py-PortaPack\
     Backups\  Bin\  Cache\  Documents\  Downloads\  Lib\  User\
     py-Drive\py-Launch.cfg               come lo crea il menu
@@ -80,8 +82,18 @@ py-PortaPack\
 
 Il cfg dei launcher (`Root=..`, `Bin=.\Bin`, `Home=.\$UserName$`) fa trovare ai
 launcher in `py-Drive\` i programmi in `py-PortaPack\Bin\` e le impostazioni in
-`py-PortaPack\User\`. Senza programmi (Personal) il menu non c'è: lo crea
+`py-PortaPack\User\`. Senza programmi (Menu) il menu non c'è: lo crea
 py-PortaPack al primo avvio, come l'originale.
+
+Come in `wpp_menu_net_2.9.71.zip`, accanto all'exe c'è `ReadMe\` con le note
+del pack in italiano e inglese (`py-PortaPack_menu_*`, `py-PortaPack_info_*`,
+`authors_*`, `credits_*`, `license_*`, `py-PortaPack_home.html`), prese da
+`packs\ReadMe\` (`%VERSION%` diventa la versione del pack). A differenza
+dell'originale i file delle lingue e i modelli del menu non vengono copiati in
+`User\py-portapack_launcher\`: sono dentro l'exe, e una copia vecchia
+nasconderebbe i testi nuovi quando si aggiorna l'exe. Con la build onedir
+(`--menu dist\onedir\py-PortaPack.exe`) il nome diventa
+`py-PortaPack_<Nome>_<Version>_onedir_win64`.
 
 ---
 
@@ -94,10 +106,10 @@ pack lists them, the programs taken from the
 
 | Pack | Contents | Status |
 |---|---|---|
-| **Personal** | the ready folder layout only: menu and folders, no programs | ready (the menu executable is still missing) |
+| **Menu** | the menu and the folder layout only, no programs, like `wpp_menu_net_2.9.71.zip` (also as `_onedir`) | published since 1.0a1 |
+| **Essentials** | 7-Zip, FileZilla, Thunderbird, LibreOffice, SumatraPDF and Notepad++ (natively portable) | ready locally |
 | **Standard** | the winPenPack 4.5.1 programs (same order and categories), with KeePassXC instead of KeePass-1, Notepad++ instead of SciTE, plus SumatraPDF; Cafe and MagicMailMonitor stay available as packages only | ready locally (packages published except py-Gimp, which does not work yet) |
-| **Starter** | 7-Zip, FileZilla, Thunderbird, LibreOffice and SumatraPDF | ready locally |
-| Giga | to be evaluated in the future | — |
+| **Giga** | prepared: the same as Standard for now, list to be decided | to be decided |
 
 Each pack has a folder with its `pack.ini` (build settings, not distributed),
 like the py-Software projects have `build.ini`. `[Pack]` holds `Name`,
@@ -113,7 +125,8 @@ standard library only):
 
 ```bat
 packs\build_pack.bat --list
-packs\build_pack.bat Personal
+packs\build_pack.bat Menu
+packs\build_pack.bat Menu --menu dist\onedir\py-PortaPack.exe
 packs\build_pack.bat Standard --packages ..\py-Launch\dist\py-Software
 ```
 
@@ -121,9 +134,12 @@ Options: `--packages DIR` (the py-Launch `build_custom` zips; default
 `dist\py-Software` of `..\py-Launch`, the newest zip wins), `--menu FILE`
 (default `dist\onefile\py-PortaPack.exe` from `build.bat`; with the onedir
 build `py-PortaPack-runtime\` is copied too; without it the pack has no menu,
-with a warning), `--skip-missing`, `--no-zip`, `--out DIR`
-(default `dist\packs`). The result is the `py-PortaPack_<Name>_<Version>_win64\`
-folder and zip: launchers go to `py-PortaPack\py-Drive\`, the `Bin`, `User` and
+with a warning; with the onedir build the name becomes
+`py-PortaPack_<Name>_<Version>_onedir_win64`), `--skip-missing`, `--no-zip`,
+`--out DIR` (default `dist\packs`). The result is the
+`py-PortaPack_<Name>_<Version>_win64\` folder and zip, with the Italian and
+English pack notes from `packs\ReadMe\` in `ReadMe\` next to the menu, as in
+`wpp_menu_net_2.9.71.zip`: launchers go to `py-PortaPack\py-Drive\`, the `Bin`, `User` and
 `Lib` folders of each package to `py-PortaPack\`, its notes to
 `py-PortaPack\ReadMe\py-<Name>\`, and a menu listing the programs is written
 to `py-PortaPack\User\py-portapack_launcher\py-portapack.xml`.
