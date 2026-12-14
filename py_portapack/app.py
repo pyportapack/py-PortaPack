@@ -120,12 +120,12 @@ def folder_icons_source() -> str:
 
 
 def cleanup_wpp_folder_icons(layout: Layout, doc: MenuDocument, root_dir: str) -> list[str]:
-    """1.0b3: cancella da winPenPack\\ le icone copiate dalla 1.0b2.
+    """1.0b3: toglie da User\\winpenpack_launcher\\FolderIcons le icone native.
 
-    Solo i file con hash uguale a un'icona inclusa nell'exe, gia' presente in
-    py-PortaPack\\. Le voci del menu che le usavano passano prima all'icona
-    in py-PortaPack\\ e il menu si salva subito; se il salvataggio non
-    riesce, non si cancella niente.
+    Solo con winPenPack\\ e solo i file con hash uguale a un'icona inclusa
+    nell'exe, gia' presente in User\\py-portapack_launcher\\FolderIcons. Le
+    voci del menu che le usavano passano prima a quell'icona e il menu si
+    salva subito; se il salvataggio non riesce, non si cancella niente.
     """
     moved = duplicate_wpp_folder_icons(layout, folder_icons_source())
     if not moved:

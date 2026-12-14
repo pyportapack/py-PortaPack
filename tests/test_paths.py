@@ -318,25 +318,24 @@ class FolderIconsTest(TempRoot):
                 f.write(data)
         return src
 
-    def test_con_winpenpack_le_icone_vanno_in_py_portapack(self):
+    def test_con_winpenpack_le_icone_vanno_in_winpenpack(self):
         self.mkdir('winPenPack')
         src = self._src((('oro.ico', b'oro'),))
         layout = P.detect_layout(self.root)
         self.assertEqual(layout.kind, P.KIND_WPP)
         self.assertEqual(layout.folder_icons_dir, ntpath.join(
-            self.root, 'py-PortaPack', 'User', 'py-portapack_launcher', 'FolderIcons'))
+            self.root, 'winPenPack', 'User', 'py-portapack_launcher', 'FolderIcons'))
         self.assertEqual(P.install_folder_icons(layout, src), [])
         self.assertTrue(os.path.isfile(os.path.join(layout.folder_icons_dir, 'oro.ico')))
         self.assertFalse(os.path.isdir(os.path.join(layout.user_dir, 'FolderIcons')))
-        # la py-PortaPack\ con le sole icone non cambia la cartella del menu
+        self.assertFalse(os.path.exists(os.path.join(self.root, 'py-PortaPack')))
         self.assertEqual(P.detect_layout(self.root).kind, P.KIND_WPP)
-        # con qualcos'altro dentro py-PortaPack\ invece si', come prima
-        self.mkdir('py-PortaPack', 'py-Drive')
-        self.assertEqual(P.detect_layout(self.root).kind, P.KIND_PY)
 
-    def test_solo_icone_senza_winpenpack(self):
-        self.mkdir('py-PortaPack', 'User', 'py-portapack_launcher', 'FolderIcons')
-        self.assertEqual(P.detect_layout(self.root).kind, P.KIND_PY)
+    def test_con_py_portapack_niente_pulizia(self):
+        self.mkdir('py-PortaPack')
+        layout = P.detect_layout(self.root)
+        self.assertEqual(layout.folder_icons_dir, ntpath.join(layout.user_dir, 'FolderIcons'))
+        self.assertIsNone(layout.wpp_folder_icons_dir)
 
     def test_copie_identiche_in_winpenpack(self):
         wpp = self.mkdir('winPenPack', 'User', 'winpenpack_launcher', 'FolderIcons')
@@ -360,7 +359,7 @@ class FolderIconsTest(TempRoot):
         with open(os.path.join(wpp, 'oro.ico'), 'wb') as f:
             f.write(b'oro')
         layout = P.detect_layout(self.root)
-        py = self.mkdir('py-PortaPack', 'User', 'py-portapack_launcher', 'FolderIcons')
+        py = self.mkdir('winPenPack', 'User', 'py-portapack_launcher', 'FolderIcons')
         with open(os.path.join(py, 'oro.ico'), 'wb') as f:
             f.write(b'mia')
         self.assertEqual(P.duplicate_wpp_folder_icons(layout, src), {})
@@ -369,7 +368,7 @@ class FolderIconsTest(TempRoot):
         from py_portapack.model.menu import MenuItem, MenuNode
         wpp = self.mkdir('winPenPack', 'User', 'winpenpack_launcher', 'FolderIcons')
         old = ntpath.join(wpp, 'oro.ico')
-        new = ntpath.join(self.root, 'py-PortaPack', 'User', 'py-portapack_launcher',
+        new = ntpath.join(self.root, 'winPenPack', 'User', 'py-portapack_launcher',
                           'FolderIcons', 'oro.ico')
         root = MenuNode('radice')
         cat = MenuNode('Giochi')
