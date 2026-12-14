@@ -10,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'packs'))
 
 import build_pack as bp  # noqa: E402
-from py_portapack.model.menu import MenuItem, MenuNode  # noqa: E402
+from py_portapack.model.menu import MenuItem, MenuNode, MenuSeparator  # noqa: E402
 from py_portapack.model.menu_xml import load_menu  # noqa: E402
 
 
@@ -46,9 +46,27 @@ class TestPackIni(unittest.TestCase):
         self.assertEqual(packs['Menu'].portable, [])
         self.assertTrue(packs['Standard'].software)
         self.assertIn('Notepad++', [n for n, _, _ in packs['Essentials'].portable])
-        # Giga e' predisposto: per ora gli stessi programmi di Standard.
-        self.assertEqual(packs['Giga'].software, packs['Standard'].software)
-        self.assertEqual(packs['Giga'].portable, packs['Standard'].portable)
+        # Standard: come wPP 4.5.1, con KeePassXC e Notepad++ ed EjectUSB.
+        std = [n for n, _ in packs['Standard'].software]
+        self.assertNotIn('py-VSCodium', std)
+        self.assertIn('py-Cafe', std)
+        self.assertEqual(packs['Standard'].entries,       # come X-Cafe in wPP
+                         {'py-Cafe': [('py-Cafe avvio', '', 2),
+                                      ('py-Cafe chiusura', '/exit', 3)]})
+        self.assertIn('py-MagicMailMonitor', std)
+        self.assertEqual([n for n, _, _ in packs['Standard'].portable],
+                         ['KeePassXC', 'Notepad++', 'EjectUSB'])
+        self.assertEqual(packs['Standard'].autorun, {'EjectUSB': 3})   # alla chiusura
+        # Giga e' in fase di studio: Standard piu' SumatraPDF, VSCodium e OBS;
+        # EjectUSB solo in Standard, per tenerlo il piu' vicino possibile a wPP.
+        # Cafe e MagicMailMonitor solo in Standard.
+        only_std = ('py-Cafe', 'py-MagicMailMonitor')
+        self.assertEqual(packs['Giga'].software,
+                         [s for s in packs['Standard'].software if s[0] not in only_std]
+                         + [('py-VSCodium', 'Sviluppo/Web'), ('py-OBS-Studio', 'Multimedia')])
+        self.assertEqual([n for n, _, _ in packs['Giga'].portable],
+                         ['KeePassXC', 'SumatraPDF', 'Notepad++'])
+        self.assertEqual(packs['Giga'].autorun, {})
         self.assertEqual(packs['Menu'].base_name, f'py-PortaPack_Menu_{bp.VERSION}_win64')
         self.assertEqual(packs['Menu'].file_name(onedir=True),
                          f'py-PortaPack_Menu_{bp.VERSION}_onedir_win64')
@@ -148,8 +166,22 @@ class TestBuild(unittest.TestCase):
         self.assertTrue(os.path.isdir(os.path.join(data, 'User', 'Firefox')))
         self.assertTrue(os.path.isfile(os.path.join(data, 'ReadMe', 'py-Zen', 'release.txt')))
         doc = load_menu(os.path.join(data, 'User', 'py-portapack_launcher', 'py-portapack.xml'))
-        cats = doc.root.children
+        cats = doc.root.children[:2]
         self.assertEqual([c.text for c in cats], ['Multimedia', 'Internet'])
+        # Dopo i programmi, come wPP: separatore, Documenti, Download e cartelle.
+        rest = doc.root.children[2:]
+        self.assertIsInstance(rest[0], MenuSeparator)
+        self.assertEqual([c.text for c in rest[1:]],
+                         ['Documenti', 'Download', 'Cartelle di py-PortaPack', 'py-PortaPack v9'])
+        self.assertEqual(rest[1].link, 'py-PortaPack\\Documents')
+        self.assertTrue(rest[1].is_not_on_mru)
+        self.assertEqual(rest[2].icon_source_path,
+                         'py-PortaPack\\User\\py-portapack_launcher\\FolderIcons\\rosso_D.ico')
+        self.assertEqual([(i.text, i.link) for i in rest[3].children][:2],
+                         [('Root', '$ASuite'), ('Backups', 'py-PortaPack\\Backups')])
+        self.assertEqual(rest[3].children[-1].link, 'py-PortaPack\\py-Drive')
+        self.assertEqual([i.text for i in rest[4].children],
+                         ['Elenco applicazioni', 'Licenza', 'Scarica altri programmi', 'Segnala bug'])
         self.assertEqual([i.text for i in cats[1].children], ['py-Firefox', 'py-Zen'])
         self.assertEqual(cats[0].children[0].link, 'py-PortaPack\\py-Drive\\py-VideoLAN.exe')
 
@@ -165,21 +197,43 @@ class TestBuild(unittest.TestCase):
             f.write(b'MZ')
         ini = write_ini(os.path.join(self.tmp.name, 'Prova'),
                         '[Pack]\nVersion=9\n[Portable]\nKeePassXC=Sicurezza|KeePassXC.exe\n'
-                        'SumatraPDF=Ufficio|SumatraPDF*.exe\n')
+                        'SumatraPDF=Ufficio|SumatraPDF*.exe|3\n')
         pack = bp.Pack(ini)
         self.assertEqual(pack.portable[0], ('KeePassXC', 'Sicurezza', 'KeePassXC.exe'))
+        self.assertEqual(pack.autorun, {'SumatraPDF': 3})
         data = os.path.join(self.build(pack), 'py-PortaPack')
         self.assertTrue(os.path.isfile(os.path.join(data, 'Bin', 'KeePassXC', '.portable')))
         self.assertFalse(os.path.exists(os.path.join(data, 'py-Drive', 'KeePassXC.exe')))
         doc = load_menu(os.path.join(data, 'User', 'py-portapack_launcher', 'py-portapack.xml'))
-        items = {c.text: c.children[0] for c in doc.root.children}
+        items = {c.text: c.children[0] for c in doc.root.children[:2]}
         self.assertEqual(items['Sicurezza'].text, 'KeePassXC')
         self.assertEqual(items['Ufficio'].link, 'py-PortaPack\\Bin\\SumatraPDF\\SumatraPDF-3.6.1-64.exe')
+        self.assertEqual(items['Ufficio'].autorun_mode, 3)
+        self.assertEqual(items['Sicurezza'].autorun_mode, 0)
+
+    def test_entries(self):
+        ini = write_ini(os.path.join(self.tmp.name, 'Prova'),
+                        '[Software]\npy-Cafe=Utility\n[Entries]\n'
+                        'py-Cafe avvio=py-Cafe||2\npy-Cafe chiusura=py-cafe|/exit|3\n')
+        pack = bp.Pack(ini)
+        self.assertEqual(pack.entries, {'py-Cafe': [('py-Cafe avvio', '', 2),
+                                                    ('py-Cafe chiusura', '/exit', 3)]})
+        root = bp.build_menu([('Utility', t, 'py-Cafe.exe', a, p)
+                              for t, p, a in pack.entries['py-Cafe']])
+        items = root.children[0].children
+        self.assertEqual([(i.text, i.parameters, i.autorun_mode) for i in items],
+                         [('py-Cafe avvio', '', 2), ('py-Cafe chiusura', '/exit', 3)])
+        with tempfile.TemporaryDirectory() as tmp:
+            for bad in ('x=py-Zen||2', 'x=py-Cafe||7', 'x=py-Cafe|a|1|z'):
+                with self.assertRaises(bp.PackError):
+                    bp.Pack(write_ini(tmp, f'[Software]\npy-Cafe=Utility\n[Entries]\n{bad}\n'))
 
     def test_portable_errors(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(bp.PackError):
                 bp.Pack(write_ini(tmp, '[Portable]\nSumatraPDF=Ufficio\n'))
+            with self.assertRaises(bp.PackError):
+                bp.Pack(write_ini(tmp, '[Portable]\nEjectUSB=Sistema|EjectUSB.exe|9\n'))
         ini = write_ini(os.path.join(self.tmp.name, 'Prova'),
                         '[Portable]\nSumatraPDF=Ufficio|SumatraPDF.exe\n')
         with self.assertRaises(bp.PackError):

@@ -85,7 +85,7 @@ REPO = os.path.dirname(PACKS)
 sys.path.insert(0, REPO)
 
 from py_portapack import VERSION  # noqa: E402
-from py_portapack.model.menu import MenuItem, MenuNode  # noqa: E402
+from py_portapack.model.menu import MenuItem, MenuNode, MenuSeparator  # noqa: E402
 from py_portapack.model.menu_xml import save_menu  # noqa: E402
 from py_portapack.model.paths import (  # noqa: E402
     detect_layout, initialize_environment)
@@ -135,15 +135,39 @@ class Pack:
                 if not name.lower().startswith('py-'):
                     raise PackError(f"{ini_path}: '{name}' non e' un pacchetto py-<Nome>")
                 self.software.append((name, value.strip()))
-        # [Portable]: (Nome, categoria, exe relativo a Bin\\<Nome>)
+        # [Portable]: (Nome, categoria, exe relativo a Bin\\<Nome>); un terzo
+        # campo facoltativo e' l'<Autorun> della voce (3 = alla chiusura del
+        # menu, come EjectUSB in wPP 4.5.1).
         self.portable: list[tuple[str, str, str]] = []
+        self.autorun: dict[str, int] = {}
         if parser.has_section('Portable'):
             for key, value in parser.items('Portable'):
                 name = key.strip()
                 category, sep, exe = value.partition('|')
-                if not sep or not exe.strip() or not re.fullmatch(r'[\w.+-]+', name):
-                    raise PackError(f"{ini_path}: [Portable] {name}={value}: serve Categoria|exe")
+                exe, _, autorun = exe.partition('|')
+                if (not sep or not exe.strip() or not re.fullmatch(r'[\w.+-]+', name)
+                        or autorun.strip() not in ('', '0', '1', '2', '3')):
+                    raise PackError(f"{ini_path}: [Portable] {name}={value}: serve Categoria|exe[|autorun]")
                 self.portable.append((name, category.strip(), exe.strip()))
+                if autorun.strip() not in ('', '0'):
+                    self.autorun[name] = int(autorun)
+        # [Entries]: voci al posto di quella predefinita di un pacchetto di
+        # [Software], nella sua categoria (X-Cafe avvio / chiusura in wPP):
+        # Testo=py-<Nome>|parametri|autorun
+        self.entries: dict[str, list[tuple[str, str, int]]] = {}
+        if parser.has_section('Entries'):
+            packages = {n.casefold(): n for n, _ in self.software}
+            for key, value in parser.items('Entries'):
+                text = key.strip()
+                fields = [f.strip() for f in value.split('|')]
+                fields += [''] * (3 - len(fields))
+                package, params, autorun = fields[:3]
+                if (len(fields) > 3 or package.casefold() not in packages
+                        or autorun not in ('', '0', '1', '2', '3')):
+                    raise PackError(f"{ini_path}: [Entries] {text}={value}: "
+                                    "serve py-<Nome di [Software]>|parametri|autorun")
+                self.entries.setdefault(packages[package.casefold()], []).append(
+                    (text, params, int(autorun or 0)))
 
     @property
     def base_name(self) -> str:
@@ -270,11 +294,11 @@ def install_portable(path: str, name: str, data_dir: str) -> str:
 # Menu
 # ------------------------------------------------------------------------------
 
-def build_menu(entries: list[tuple[str, str, str]]) -> MenuNode:
-    """Menu con una voce per programma: (categoria, testo, percorso)."""
+def build_menu(entries: list[tuple]) -> MenuNode:
+    """Menu con una voce per programma: (categoria, testo, percorso[, autorun[, parametri]])."""
     root = MenuNode('')
     categories: dict[str, MenuNode] = {}
-    for category, text, link in entries:
+    for category, text, link, *extra in entries:
         parent = root
         if category:
             parent = categories.get(category.casefold())
@@ -283,8 +307,50 @@ def build_menu(entries: list[tuple[str, str, str]]) -> MenuNode:
                 root.add(parent)
         item = MenuItem(text)
         item.link = link
+        if extra and extra[0]:
+            item.autorun_mode = extra[0]
+        if len(extra) > 1 and extra[1]:
+            item.parameters = extra[1]
         parent.add(item)
     return root
+
+
+# Link della suite in fondo al menu, come "winPenPack v4.5.1" in winpenpack_it.xml.
+SUITE_LINKS = (
+    ('Elenco applicazioni', 'https://github.com/pyportapack/py-Software'),
+    ('Licenza', 'https://github.com/pyportapack/py-PortaPack/blob/main/LICENSE'),
+    ('Scarica altri programmi', 'https://sourceforge.net/projects/py-portapack/files/py-Software/'),
+    ('Segnala bug', 'https://github.com/pyportapack/py-PortaPack/issues'),
+)
+DOWNLOAD_ICON = 'rosso_D.ico'           # in wPP l'icona 23.ico di FolderIcons
+
+
+def add_suite_folders(root: MenuNode, layout, version: str) -> None:
+    """Dopo i programmi, come in wpp_4.5.1 (winpenpack_it.xml): separatore,
+    Documenti, Download, "Cartelle di py-PortaPack" e "py-PortaPack v<versione>"."""
+    data = layout.data_name
+
+    def item(text: str, link: str, no_mru: bool = False) -> MenuItem:
+        it = MenuItem(text)
+        it.link = link
+        it.is_not_on_mru = no_mru
+        return it
+
+    root.add(MenuSeparator())
+    root.add(item('Documenti', ntpath.join(data, 'Documents'), True))
+    download = item('Download', ntpath.join(data, 'Downloads'), True)
+    download.icon_source_path = ntpath.join(
+        data, 'User', layout.names.launcher_dir, 'FolderIcons', DOWNLOAD_ICON)
+    root.add(download)
+    folders = MenuNode(f'Cartelle di {data}')
+    folders.add(item('Root', '$ASuite'))
+    for name in ('Backups', 'Bin', 'Documents', 'Downloads', 'Lib', 'User', layout.drive_name):
+        folders.add(item(name, ntpath.join(data, name)))
+    root.add(folders)
+    links = MenuNode(f'{data} v{version}')
+    for text, url in SUITE_LINKS:
+        links.add(item(text, url))
+    root.add(links)
 
 
 # ------------------------------------------------------------------------------
@@ -335,7 +401,8 @@ def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
             link = ntpath.join(layout.data_name, layout.drive_name, exe)
             # Testo della voce = nome del pacchetto, come X-<Nome> in wPP: la
             # ricerca degli aggiornamenti confronta il testo con <name> di update.xml.
-            entries.append((category, name, link))
+            for text, params, autorun in pack.entries.get(name, [(name, '', 0)]):
+                entries.append((category, text, link, autorun, params))
     for name, category, exe in pack.portable:
         path = find_portable(packages_dir, name)
         if path is None:
@@ -350,9 +417,12 @@ def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
             exe = os.path.relpath(matches[-1], bin_dir) if matches else exe
         if not os.path.isfile(os.path.join(bin_dir, exe)):
             raise PackError(f'{name}: {exe} non trovato in {bin_dir}')
-        entries.append((category, name, ntpath.join(layout.data_name, 'Bin', name, exe)))
+        entries.append((category, name, ntpath.join(layout.data_name, 'Bin', name, exe),
+                        pack.autorun.get(name, 0)))
     if entries:
-        save_menu(build_menu(entries), layout.menu_file)
+        root = build_menu(entries)
+        add_suite_folders(root, layout, pack.version)
+        save_menu(root, layout.menu_file)
     # Senza programmi il menu resta da creare: al primo avvio chiede la lingua
     # e copia il modello, come l'originale.
 
