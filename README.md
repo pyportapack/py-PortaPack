@@ -55,17 +55,18 @@ clone of the winPenPack menu (winPenPack Net Menu).*
 
 py-PortaPack Menu è il clone Python del menu di winPenPack: lo stesso menu ad
 albero, con icona nella tray, per cercare e avviare i programmi portatili. La
-**1.0a1** è la prima versione di prova: si scarica da
+**1.0b1** è la prima beta (la 1.0a1 era la prima prova): si scarica da
 [SourceForge](https://sourceforge.net/projects/py-portapack/files/py-PortaPack/)
 o dalle [release di GitHub](https://github.com/pyportapack/py-PortaPack/releases)
-(`py-PortaPack_Menu_1.0a1_win64.zip`, oppure `_onedir_` se l'avvio dalla
+(`py-PortaPack_Menu_1.0b1_win64.zip`, oppure `_onedir_` se l'avvio dalla
 chiavetta è lento). Sito: https://pyportapack.github.io/
 
 | Fase | Contenuto | Stato |
 |---|---|---|
 | M1 | Modello dati: menu XML, opzioni INI, percorsi, backup | fatta |
 | M2 | Finestra principale (PySide6) | 1.0a1: albero, avvio, tray, recenti, ricerca, modifica, Proprietà, icone, Opzioni |
-| M3–M6 | Opzioni, integrazione con Windows, installazione software, release | da fare |
+| M3–M4 | Opzioni e integrazione con Windows | 1.0b1: HotKey globali, unità virtuali (subst), esecuzioni automatiche; mancano modalità esperto, associazioni e protocolli |
+| M5–M6 | Installazione software, release | in parte (Installa Software... dalla 1.0a1) |
 
 Nel frattempo ogni programma si usa da solo: scarica il pacchetto da
 [SourceForge](https://sourceforge.net/projects/py-portapack/files/), estrailo e
@@ -133,12 +134,13 @@ e winPenPack Development Team; py-PortaPack © 2026 py-PortaPack contributors.
 
 py-PortaPack Menu is the Python clone of the winPenPack menu: the same tree
 menu, with a tray icon, to search and start the portable programs.
-**1.0a1** is the first test release: the data model (M1) is done and the main
-window (M2) has the tree, launching, tray, recent items, search, editing,
-properties, icons and the Options window. Download it from
+**1.0b1** is the first beta (1.0a1 was the first test release): the data
+model (M1) is done, the main window (M2) has the tree, launching, tray, recent
+items, search, editing, properties, icons and the Options window, and global
+HotKeys, virtual drives (subst) and automatic runs now work. Download it from
 [SourceForge](https://sourceforge.net/projects/py-portapack/files/py-PortaPack/)
 or the [GitHub releases](https://github.com/pyportapack/py-PortaPack/releases)
-(`py-PortaPack_Menu_1.0a1_win64.zip`, or `_onedir_` if starting from the USB
+(`py-PortaPack_Menu_1.0b1_win64.zip`, or `_onedir_` if starting from the USB
 stick is slow). Site: https://pyportapack.github.io/
 
 In the meantime each program can be used on its own: download the package
