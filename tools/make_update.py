@@ -55,6 +55,7 @@ CATEGORIES = {
     'py-DiskCleaner': ('Sicurezza', 'Privacy/Pulizia'),
     'py-FileZilla': ('Internet', 'Client FTP'),
     'py-Firefox': ('Internet', 'Browser'),
+    'py-Gajim': ('Internet', 'Instant messaging'),
     'py-Gimp': ('Grafica', 'Editor di immagini'),
     'py-JPEGView': ('Grafica', 'Visualizzatori di immagini'),
     'py-KeePass-1': ('Sicurezza', 'Gestione password'),
