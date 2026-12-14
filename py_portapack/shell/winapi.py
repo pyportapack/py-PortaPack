@@ -22,9 +22,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import ntpath
 import os
+import sys
 from ctypes import wintypes
 
 from ..model.menu import WindowState
@@ -54,6 +56,80 @@ class _SHELLEXECUTEINFOW(ctypes.Structure):
                 ('hProcess', wintypes.HANDLE)]
 
 
+# Variabili che il runtime hook PySide6 di PyInstaller imposta per il menu
+# (pyi_rth_pyside6): ereditate, fanno caricare a un altro programma Qt (es.
+# okular per i PDF) i plugin del menu, e l'avvio fallisce con "no Qt platform
+# plugin could be initialized".
+_FROZEN_ONLY_VARS = ('QT_PLUGIN_PATH', 'QML2_IMPORT_PATH')
+
+
+def _long_path(path: str) -> str:
+    """GetLongPathNameW; se il percorso non esiste o la chiamata fallisce, path."""
+    try:
+        size = ctypes.windll.kernel32.GetLongPathNameW(path, None, 0)
+        if not size:
+            return path
+        buf = ctypes.create_unicode_buffer(size)
+        if ctypes.windll.kernel32.GetLongPathNameW(path, buf, size):
+            return buf.value
+    except (AttributeError, OSError):
+        pass
+    return path
+
+
+def child_environment(environ=None) -> dict[str, str]:
+    """Ambiente per i programmi avviati dal menu, senza le aggiunte di PyInstaller.
+
+    Avviando dai sorgenti l'ambiente resta com'e'. Nell'exe si tolgono le
+    variabili di _FROZEN_ONLY_VARS e _PYI_*, dal PATH le cartelle dentro
+    _MEIPASS (PySide6 vi aggiunge _MEIPASS\\PySide6 per le sue DLL), e si
+    imposta PYINSTALLER_RESET_ENVIRONMENT=1 perche' un altro programma fatto
+    con PyInstaller (come i launcher py-Launch) non riusi i dati del menu.
+    """
+    env = dict(os.environ if environ is None else environ)
+    meipass = getattr(sys, '_MEIPASS', None)
+    if not getattr(sys, 'frozen', False) or not meipass:
+        return env
+    for name in [k for k in env
+                 if k.upper() in _FROZEN_ONLY_VARS or k.upper().startswith('_PYI_')]:
+        del env[name]
+    # _MEIPASS puo' avere i nomi corti 8.3 (C:\Users\DANIEL~1.LOL\...) e il
+    # PATH quelli lunghi: si confrontano entrambe le forme.
+    owns = {ntpath.normcase(ntpath.normpath(p)) for p in (meipass, _long_path(meipass))}
+
+    def inside(path: str) -> bool:
+        p = ntpath.normcase(ntpath.normpath(_long_path(path)))
+        return any(p == own or p.startswith(own + '\\') for own in owns)
+    for key in [k for k in env if k.upper() == 'PATH']:
+        parts = [p for p in env[key].split(os.pathsep) if p and not inside(p)]
+        env[key] = os.pathsep.join(parts)
+    env['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
+    return env
+
+
+@contextlib.contextmanager
+def _clean_environment():
+    """Applica child_environment al processo per la durata di uno ShellExecuteEx.
+
+    ShellExecuteEx non accetta un ambiente: il figlio eredita quello del
+    processo, che quindi si cambia e poi si rimette com'era.
+    """
+    wanted = child_environment()
+    saved = dict(os.environ)
+    if wanted == saved:
+        yield
+        return
+    try:
+        for key in [k for k in os.environ if k not in wanted]:
+            del os.environ[key]
+        os.environ.update(wanted)
+        yield
+    finally:
+        for key in [k for k in os.environ if k not in saved]:
+            del os.environ[key]
+        os.environ.update(saved)
+
+
 def shell_execute(file: str, parameters: str = '', work_dir: str = '',
                   window_state: int = WindowState.NORMAL, as_admin: bool = False) -> bool:
     """Shell.ExecuteProcess: True se l'avvio e' riuscito.
@@ -75,7 +151,8 @@ def shell_execute(file: str, parameters: str = '', work_dir: str = '',
     info.lpParameters = parameters or None
     info.lpDirectory = work_dir or None
     info.nShow = _SHOW.get(int(window_state), SW_SHOWNORMAL)
-    ok = ctypes.windll.shell32.ShellExecuteExW(ctypes.byref(info))
+    with _clean_environment():
+        ok = ctypes.windll.shell32.ShellExecuteExW(ctypes.byref(info))
     if ok and info.hProcess:
         ctypes.windll.kernel32.CloseHandle(info.hProcess)
     return bool(ok)

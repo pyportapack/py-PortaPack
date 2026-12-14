@@ -29,11 +29,18 @@
 #  wpp_description.txt) e upgrades.ini mantengono i nomi originali in entrambi
 #  i casi: sono formati condivisi con i pacchetti X-Software.
 #
+#  Eccezione dalla 1.0b3 (decisa dall'utente il 14/12/2026): le icone
+#  alternative di py-PortaPack (FolderIcons) stanno sempre in
+#  py-PortaPack\User\py-portapack_launcher\FolderIcons\, anche quando il menu
+#  usa winPenPack\. Una py-PortaPack\ che contiene solo quella cartella non
+#  conta per la scelta del punto 1, cosi' la suite resta su winPenPack\.
+#
 # ------------------------------------------------------------------------------
 """Cartelle e file di py-PortaPack (Globals.vb) e conversione dei percorsi."""
 
 from __future__ import annotations
 
+import hashlib
 import ntpath
 import os
 from dataclasses import dataclass
@@ -126,6 +133,32 @@ LAUNCHER_CFG_LINES = (
 )
 
 
+# Cartella delle icone alternative dentro py-PortaPack\ (1.0b3).
+FOLDER_ICONS_PARTS = ('User', PY_NAMES.launcher_dir, 'FolderIcons')
+
+
+def _only_folder_icons(data_dir: str) -> bool:
+    """True se data_dir contiene solo User\\py-portapack_launcher\\FolderIcons.
+
+    Cosi' e' una py-PortaPack\\ creata solo per le icone accanto a una suite
+    winPenPack\\: non deve far cambiare cartella al menu.
+    """
+    path = data_dir
+    for part in FOLDER_ICONS_PARTS[:-1]:
+        try:
+            entries = os.listdir(path)
+        except OSError:
+            return False
+        if len(entries) != 1 or entries[0].casefold() != part.casefold():
+            return False
+        path = ntpath.join(path, entries[0])
+    try:
+        entries = os.listdir(path)
+    except OSError:
+        return False
+    return all(e.casefold() == FOLDER_ICONS_PARTS[-1].casefold() for e in entries)
+
+
 def _existing_name(parent: str, name: str) -> str | None:
     """Nome reale (con le maiuscole su disco) della cartella name in parent."""
     try:
@@ -206,8 +239,22 @@ class Layout:
         return self._sub('User', self.names.launcher_dir)
 
     @property
-    def folder_icons_dir(self) -> str:  # PATH_USER_WPP_FOLDERICON
-        return ntpath.join(self.user_dir, 'FolderIcons')
+    def folder_icons_dir(self) -> str:
+        """Icone alternative di py-PortaPack: sempre sotto py-PortaPack\\ (1.0b3).
+
+        Con py-PortaPack\\ coincide con PATH_USER_WPP_FOLDERICON; con
+        winPenPack\\ e' la cartella py-PortaPack\\ accanto, creata se serve.
+        """
+        name = _existing_name(self.root_dir, PY_NAMES.data_dir) or PY_NAMES.data_dir
+        return ntpath.join(self.root_dir, name, *FOLDER_ICONS_PARTS)
+
+    @property
+    def wpp_folder_icons_dir(self) -> str | None:
+        """PATH_USER_WPP_FOLDERICON di winPenPack\\, se la cartella dati esiste."""
+        name = _existing_name(self.root_dir, WPP_NAMES.data_dir)
+        if name is None:
+            return None
+        return ntpath.join(self.root_dir, name, 'User', WPP_NAMES.launcher_dir, 'FolderIcons')
 
     @property
     def lang_dir(self) -> str:          # PATH_LANG
@@ -296,15 +343,17 @@ def detect_layout(root_dir: str) -> Layout:
     initialize_environment.
     """
     root_dir = net_get_full_path(root_dir)
-    name = _existing_name(root_dir, PY_NAMES.data_dir)
-    if name is not None:
-        kind, names = KIND_PY, PY_NAMES
+    py_name = _existing_name(root_dir, PY_NAMES.data_dir)
+    wpp_name = _existing_name(root_dir, WPP_NAMES.data_dir)
+    if py_name is not None and wpp_name is not None \
+            and _only_folder_icons(ntpath.join(root_dir, py_name)):
+        py_name = None                  # solo le icone (1.0b3): resta winPenPack\
+    if py_name is not None:
+        kind, names, name = KIND_PY, PY_NAMES, py_name
+    elif wpp_name is not None:
+        kind, names, name = KIND_WPP, WPP_NAMES, wpp_name
     else:
-        name = _existing_name(root_dir, WPP_NAMES.data_dir)
-        if name is not None:
-            kind, names = KIND_WPP, WPP_NAMES
-        else:
-            kind, names, name = KIND_PY, PY_NAMES, PY_NAMES.data_dir
+        kind, names, name = KIND_PY, PY_NAMES, PY_NAMES.data_dir
     data_dir = ntpath.join(root_dir, name)
     drive = None
     for candidate in DRIVE_DIRS:
@@ -360,11 +409,13 @@ def initialize_environment(layout: Layout) -> list[str]:
 
 
 def install_folder_icons(layout: Layout, source_dir: str) -> list[str]:
-    """Copia in User\\<menu>\\FolderIcons le icone .ico di source_dir che mancano.
+    """Copia in layout.folder_icons_dir le icone .ico di source_dir che mancano.
 
     Aggiunta di py-PortaPack (dalla 1.0b2): le icone alternative (normali e
     _pieno) sono dentro l'exe e si scrivono al primo avvio; quelle cancellate
     tornano all'avvio successivo, quelle gia' presenti non si toccano.
+    Dalla 1.0b3 la cartella e' sempre sotto py-PortaPack\\ (vedi
+    Layout.folder_icons_dir).
     Restituisce l'elenco degli errori, come initialize_environment.
     """
     errors: list[str] = []
@@ -383,6 +434,87 @@ def install_folder_icons(layout: Layout, source_dir: str) -> list[str]:
                 out.write(src.read())
         except OSError as exc:
             errors.append(f"Unable to Create '{dest}' : {exc}")
+    return errors
+
+
+def _file_hash(path: str) -> str | None:
+    try:
+        with open(path, 'rb') as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return None
+
+
+def duplicate_wpp_folder_icons(layout: Layout, source_dir: str) -> dict[str, str]:
+    """Icone lasciate dalla 1.0b2 in winPenPack\\User\\winpenpack_launcher\\FolderIcons.
+
+    Restituisce {copia in winPenPack\\: stessa icona in py-PortaPack\\} per i
+    file .ico con hash uguale a un'icona inclusa nell'exe, purche' l'icona
+    in py-PortaPack\\ esista ed abbia lo stesso hash. Le icone diverse o
+    modificate dall'utente non compaiono. Non cancella nulla.
+    """
+    wpp_dir = layout.wpp_folder_icons_dir
+    if wpp_dir is None:
+        return {}
+    try:
+        sources = [n for n in os.listdir(source_dir) if n.lower().endswith('.ico')]
+        found = [n for n in os.listdir(wpp_dir) if n.lower().endswith('.ico')]
+    except OSError:
+        return {}
+    py_dir = layout.folder_icons_dir
+    if ntpath.normcase(wpp_dir) == ntpath.normcase(py_dir):
+        return {}
+    by_hash: dict[str, str] = {}
+    for name in sorted(sources):
+        digest = _file_hash(os.path.join(source_dir, name))
+        target = ntpath.join(py_dir, name)
+        if digest is not None and _file_hash(target) == digest:
+            by_hash.setdefault(digest, target)
+    result: dict[str, str] = {}
+    for name in sorted(found):
+        path = ntpath.join(wpp_dir, name)
+        digest = _file_hash(path)
+        if digest in by_hash:
+            result[path] = by_hash[digest]
+    return result
+
+
+def retarget_icons(root, moved: dict[str, str], current_dir: str) -> bool:
+    """Sposta sulle icone di py-PortaPack\\ le voci che usano le copie in moved.
+
+    root e' il nodo radice del menu; restituisce True se qualcosa e' cambiato.
+    I percorsi nuovi sono relativi alla cartella dell'exe, come quelli scelti
+    dalla finestra Proprieta'.
+    """
+    if not moved:
+        return False
+    keys = {ntpath.normcase(net_get_full_path(k)): v for k, v in moved.items()}
+    changed = False
+    for node in root.walk():
+        source = node.icon_source_path
+        if not source:
+            continue
+        try:
+            absolute = net_get_full_path(relative_to_absolute(source, current_dir))
+        except (ValueError, OSError):
+            continue
+        new = keys.get(ntpath.normcase(absolute))
+        if new is not None:
+            node.icon_source_path = absolute_to_relative(new, current_dir)
+            changed = True
+    return changed
+
+
+def remove_files(paths) -> list[str]:
+    """Cancella i file indicati; restituisce gli errori."""
+    errors: list[str] = []
+    for path in paths:
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            errors.append(f"Unable to Delete '{path}' : {exc}")
     return errors
 
 

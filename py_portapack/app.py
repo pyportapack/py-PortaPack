@@ -41,9 +41,10 @@ from dataclasses import dataclass, field
 
 from .i18n import Language
 from .model.backup import make_backup
-from .model.menu_xml import MenuDocument, apply_legacy_settings, check_icons, load_menu
+from .model.menu_xml import MenuDocument, apply_legacy_settings, check_icons, load_menu, save_menu
 from .model.options import Options
-from .model.paths import Layout, detect_layout, initialize_environment, install_folder_icons
+from .model.paths import (Layout, detect_layout, duplicate_wpp_folder_icons, initialize_environment,
+                          install_folder_icons, remove_files, retarget_icons)
 from .shell import winapi
 from .shell.launch import ItemShell
 from .shell.mru import MruQueue
@@ -118,6 +119,25 @@ def folder_icons_source() -> str:
     return os.path.join(os.path.dirname(package), 'alternative-icons')
 
 
+def cleanup_wpp_folder_icons(layout: Layout, doc: MenuDocument, root_dir: str) -> list[str]:
+    """1.0b3: cancella da winPenPack\\ le icone copiate dalla 1.0b2.
+
+    Solo i file con hash uguale a un'icona inclusa nell'exe, gia' presente in
+    py-PortaPack\\. Le voci del menu che le usavano passano prima all'icona
+    in py-PortaPack\\ e il menu si salva subito; se il salvataggio non
+    riesce, non si cancella niente.
+    """
+    moved = duplicate_wpp_folder_icons(layout, folder_icons_source())
+    if not moved:
+        return []
+    if retarget_icons(doc.root, moved, root_dir):
+        try:
+            save_menu(doc, layout.menu_file)
+        except OSError as exc:
+            return [str(exc)]
+    return remove_files(moved)
+
+
 def build_context(root_dir: str, first_instance: bool = True, choose_template=None,
                   before_load=None) -> AppContext:
     """Passi 4 e 5 dell'avvio, senza interfaccia (usato anche dai test).
@@ -156,6 +176,7 @@ def build_context(root_dir: str, first_instance: bool = True, choose_template=No
     if doc.file_exists:
         errors += make_backup(layout.menu_file, layout.backup_dir, layout.names.backup_prefix,
                               options.active_backup, options.backup_number)
+    errors += cleanup_wpp_folder_icons(layout, doc, root_dir)
     shell = ItemShell(layout, options)
     mru = MruQueue(options.mru_number)
     return AppContext(layout, options, lang, doc, shell, mru, first_instance, errors, icons)
