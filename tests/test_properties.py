@@ -300,7 +300,7 @@ class TestMainWindowProperties(unittest.TestCase):
             self.win.add_group()
         added = node.children[-1]
         self.assertIsInstance(added, MenuGroupSoftware)
-        self.assertTrue(added.text.startswith('New Group '))
+        self.assertEqual(added.text, 'Nuovo gruppo 1')     # lingua del menu, primo numero libero
         self.win.tree.setCurrentItem(cat)
         with mock.patch('py_portapack.ui.main_window.ProgramDialog', self.fake_dialog(0)):
             self.win.add_program()                   # Annulla: niente di nuovo

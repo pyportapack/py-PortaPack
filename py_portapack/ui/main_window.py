@@ -76,7 +76,7 @@ import zipfile
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer
-from PySide6.QtGui import QAction, QCursor, QFont, QIcon, QKeySequence
+from PySide6.QtGui import QAction, QCursor, QDrag, QFont, QIcon, QKeySequence
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox,
                                QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
                                QLineEdit, QMainWindow, QMenu, QMessageBox, QProgressDialog, QPushButton,
@@ -106,6 +106,8 @@ WM_EXITSIZEMOVE = 0x0232
 PACKAGE_EXTENSIONS = ('.zip',)
 PORTABLE_EXTENSIONS = ('.exe', '.bat')
 HOME_URL = DEFAULT_HOME_PAGE
+QWIDGETSIZE_MAX = (1 << 24) - 1
+TAGLINE = 'Your portable software suite, powered by Python.'
 
 
 def count_components(root: MenuNode) -> tuple[int, int]:
@@ -198,6 +200,23 @@ class MenuTree(QTreeWidget):
             return
         super().dragEnterEvent(event)
 
+    def startDrag(self, supported_actions) -> None:
+        """Trascinamento interno: lo spostamento lo fa move_item nel dropEvent.
+
+        Con QAbstractItemView.startDrag, su Windows il risultato del drag torna
+        come MoveAction e la vista toglieva di nuovo la voce gia' spostata
+        (spariva dall'albero ma restava nel menu salvato).
+        """
+        items = self.selectedItems()
+        if not items:
+            return
+        drag = QDrag(self)
+        drag.setMimeData(self.mimeData(items))
+        rect = self.visualItemRect(items[0])
+        drag.setPixmap(self.viewport().grab(rect))
+        drag.setHotSpot(self.viewport().mapFromGlobal(QCursor.pos()) - rect.topLeft())
+        drag.exec(Qt.DropAction.MoveAction)
+
     def _internal_target(self, event):
         item = self.currentItem()
         if item is None:
@@ -284,8 +303,8 @@ class MainWindow(QMainWindow):
         self._build_about_tab()
         self._build_tray()
         self.load_tree()
-        self.apply_options()
         self.restore_layout()
+        self.apply_options(startup=True)
 
     # ------------------------------------------------------------------
     # Testi
@@ -330,6 +349,7 @@ class MainWindow(QMainWindow):
                                       self.open_selected_folder, m)
         m.addSeparator()
         self.action('tsmSaveList', 'Save list', self.save_list_clicked, m)
+        self.action('tsmOptions', 'Option', self.show_options, m)
         self.act_install = self.action('tsmInstallSoftware', 'Install Software...',
                                        self.install_software, m)
         m.addSeparator()
@@ -530,10 +550,24 @@ class MainWindow(QMainWindow):
             self.tree.editItem(item, 0)
         return item
 
+    def new_name(self, key: str, default: str, categories: bool) -> str:
+        """Nome di una nuova voce nella lingua scelta, col primo numero libero.
+
+        Differenza voluta: l'originale scriveva sempre in inglese "New Category
+        <categorie + 1>" (TreeController.vb), quindi con una categoria gia'
+        presente la prima nuova era "New Category 2".
+        """
+        pattern = self.lang.string(key, default)
+        used = {c.text.casefold() for c in self.root.walk()
+                if c is not self.root and isinstance(c, MenuNode) == categories}
+        n = 1
+        while pattern.replace('{0}', str(n)).casefold() in used:
+            n += 1
+        return pattern.replace('{0}', str(n))
+
     def add_category(self) -> None:
-        """AddCategory: "New Category n", poi la finestra Proprieta'."""
-        _programs, categories = count_components(self.root)
-        node = MenuNode(f'New Category {categories + 1}')
+        """AddCategory: "Nuova categoria n", poi la finestra Proprieta'."""
+        node = MenuNode(self.new_name('DES_NEW_CATEGORY', 'New Category {0}', True))
         if CategoryDialog(self.ctx, node, self).exec():
             self.insert_component(node)
 
@@ -542,21 +576,18 @@ class MainWindow(QMainWindow):
             self.insert_component(leaf)
 
     def add_program(self) -> None:
-        """AddProgram: "New Program n" e la finestra Proprieta' (file)."""
-        programs, _categories = count_components(self.root)
-        item = MenuItem(f'New Program {programs + 1}')
+        """AddProgram: "Nuovo programma n" e la finestra Proprieta' (file)."""
+        item = MenuItem(self.new_name('DES_NEW_PROGRAM', 'New Program {0}', False))
         self._add_leaf(item, ProgramDialog(self.ctx, item, self.root, False, self))
 
     def add_folder(self) -> None:
-        """AddFolder: "New Folder n" e la finestra Proprieta' (cartella)."""
-        programs, _categories = count_components(self.root)
-        item = MenuItem(f'New Folder {programs + 1}')
+        """AddFolder: "Nuova cartella n" e la finestra Proprieta' (cartella)."""
+        item = MenuItem(self.new_name('DES_NEW_FOLDER', 'New Folder {0}', False))
         self._add_leaf(item, ProgramDialog(self.ctx, item, self.root, True, self))
 
     def add_group(self) -> None:
-        """AddGroupProgram: "New Group n" e la finestra del gruppo."""
-        programs, _categories = count_components(self.root)
-        group = MenuGroupSoftware(f'New Group {programs + 1}')
+        """AddGroupProgram: "Nuovo gruppo n" e la finestra del gruppo."""
+        group = MenuGroupSoftware(self.new_name('DES_NEW_GROUP', 'New Group {0}', False))
         self._add_leaf(group, GroupDialog(self.ctx, group, self))
 
     # ------------------------------------------------------------------
@@ -955,6 +986,7 @@ class MainWindow(QMainWindow):
         self.action('tsmLsvOpenProgramFolder', 'Open program folder', self.open_found_folder, m)
         m.addSeparator()
         self.action('tsmLsvSaveList', 'Save list', self.save_list_clicked, m)
+        self.action('tsmLsvOptions', 'Option', self.show_options, m)
         m.addSeparator()
         self.action('tsmLsvGoTree', 'Locate in menu', self.goto_found, m)
         m.addSeparator()
@@ -1105,16 +1137,13 @@ class MainWindow(QMainWindow):
         font.setBold(True)
         font.setPointSizeF(font.pointSizeF() * 1.4)
         title.setFont(font)
-        block(self.t('lblAbout', 'Portable Software Development and Research Environment'), 6)
-        block(f'<a href="{HOME_URL}">{HOME_URL.rstrip("/").split("//")[-1]}</a>', 10, link=True)
-        block('Basato su winPenPack Net Menu 2.9.71,<br>non affiliato al winPenPack Team.'
-              '<br><br><i>Based on winPenPack Net Menu 2.9.71,<br>'
-              'not affiliated with the winPenPack Team.</i>', 22)
-        block(self.t('lblDeveloperCredits', 'winPenPack Menu was developed by:')
-              + '<br>Roberto Bragaglia (lordjim60)<br>'
-              '© 2005-2018 Danilo Leggieri<br>and winPenPack Development Team', 22)
-        block('py-PortaPack © 2026<br>py-PortaPack contributors', 22)
-        block('GNU General Public License v3+', 6)
+        block(f'<i>{TAGLINE}</i>', 6)
+        block(f'<a href="{HOME_URL}">{HOME_URL.rstrip("/").split("//")[-1]}</a>', 14, link=True)
+        block('© 2026 py-PortaPack contributors<br>GNU General Public License v3+', 26)
+        # I crediti espliciti all'originale stanno nella documentazione e
+        # nelle intestazioni dei sorgenti; qui solo il ringraziamento.
+        block(self.lang.string('DES_ABOUT_THANKS', 'Thanks to those who had the original idea.'),
+              26)
         box.addStretch(1)
         self.tabs.addTab(page, self.t('TabPageAbout', 'About'))
 
@@ -1123,19 +1152,14 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     def _build_tray(self) -> None:
         self.tray = QSystemTrayIcon(self)
-        path = self.options.tray_icon_path
-        icon = app_icon()
-        if path and os.path.isfile(path):
-            custom = QIcon(path)
-            if not custom.isNull():
-                icon = custom
-        self.tray.setIcon(icon)
+        self.change_tray_icon()
         self.tray.activated.connect(self.tray_activated)
         m = self.tray_menu = QMenu(self)
         self.action('tsmNotifyConfig', 'Configuration', self.do_show, m)
         self.action('tsmNotifyGoWppSite', 'py-PortaPack Home',
                     lambda: self.ctx.shell.execute_explorer(self.options.wpp_home_page), m)
         m.addSeparator()
+        self.action('tsmNotifyOptions', 'Options', self.show_options, m)
         self.action('tsmNotifySaveList', 'Save list', self.save_list_clicked, m)
         self.tray_items_start = m.addSeparator()          # tsmStartItemsPlaceHolder
         self.tray_mru_start = m.addSeparator()            # tsmStartMRUPlaceHolder
@@ -1146,6 +1170,35 @@ class MainWindow(QMainWindow):
         self.tray_item_actions: list[QAction] = []
         self.tray_mru_actions: list[QAction] = []
         self.tray.setContextMenu(m)
+
+    def change_tray_icon(self) -> None:
+        """NotifyIconController.ChangeIcon: TrayIconPath o l'icona del menu."""
+        path = self.options.tray_icon_path
+        icon = app_icon()
+        if path and os.path.isfile(path):
+            custom = QIcon(path)
+            if not custom.isNull():
+                icon = custom
+        self.tray.setIcon(icon)
+
+    def show_options(self) -> None:
+        """tsmOptions_Click: frmOption, poi OptionChangesExecuted."""
+        if getattr(self, 'options_dialog', None) is not None:
+            self.options_dialog.raise_()
+            self.options_dialog.activateWindow()
+            return
+        from .options_dialog import OptionsDialog
+        self.options_dialog = OptionsDialog(self.ctx, self)
+        try:
+            accepted = self.options_dialog.exec()
+        finally:
+            self.options_dialog = None
+        if accepted:
+            self.apply_options()
+        if not self.isActiveWindow() and self.options.main_on_top:
+            self.setWindowOpacity(self.options.opacity)
+        else:
+            self.setWindowOpacity(1.0)
 
     def _leaf_action(self, leaf: MenuLeaf, parent) -> QAction:
         act = QAction(self.icons.icon(leaf), leaf.text.replace('&', '&&'), parent)
@@ -1216,19 +1269,43 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     # Finestra
     # ------------------------------------------------------------------
-    def apply_options(self) -> None:
+    def apply_options(self, startup: bool = False) -> None:
         """m_Changes_OptionChangesNotify (la parte che riguarda la finestra)."""
         o = self.options
         self.tabs.setTabVisible(self.tabs.indexOf(self.search_page), not o.hide_search)
         self.tabs.setTabVisible(self.tabs.indexOf(self.stats_page), not o.hide_stats)
         self.automatic_search = o.automatic_search
         self.btn_search.setVisible(not o.automatic_search)
-        self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, o.main_on_top)
         self.ctx.mru.max_size = o.mru_number
         self.rebuild_tray_mru()
         self.tray.setVisible(o.active_tray_icon)
         self.dock_enabled = o.dock_enabled
         self.dock_border_percentage = max(0, min(40, o.dock_border_percentage))
+        self.change_tray_icon()
+        self.apply_window_style()
+        if not o.active_tray_icon:
+            # Senza tray la finestra e' l'unico modo di usare il menu.
+            o.start_up_show_panel = True
+            if not startup:
+                self.do_show()
+
+    def apply_window_style(self) -> None:
+        """FormBorderStyle da HoldSize e WindowTitleSmall (finestra fissa, ToolWindow)."""
+        o = self.options
+        visible = self.isVisible()
+        tool = self.windowType() == Qt.WindowType.Tool
+        if tool != o.window_title_small:
+            self.setWindowFlag(Qt.WindowType.Tool, o.window_title_small)
+        on_top = bool(self.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
+        if on_top != o.main_on_top:
+            self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, o.main_on_top)
+        if o.hold_size:
+            self.setFixedSize(self.size())
+        else:
+            self.setMinimumSize(0, 0)
+            self.setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX)
+        if visible and not self.isVisible():
+            self.show()
 
     def restore_layout(self) -> None:
         """COptions.RestoreLayout: posizione, dimensione dell'area interna, carattere."""

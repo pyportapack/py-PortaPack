@@ -35,7 +35,7 @@
 #   - le informazioni (versione, sito, pagina di download) vengono scritte
 #     subito negli INI del programma alla pressione di OK;
 #   - un nuovo programma prende il nome del file scelto solo se il nome
-#     comincia ancora con "New Program".
+#     comincia ancora con "New Program" (o con DES_NEW_PROGRAM nella lingua).
 #
 # ------------------------------------------------------------------------------
 """ProgramDialog, CategoryDialog e GroupDialog (finestre Proprieta')."""
@@ -483,7 +483,10 @@ class ProgramDialog(_BaseDialog):
             if path:
                 path = os.path.normpath(path)
                 ProgramDialog.last_program_folder = ntpath.dirname(path)
-                if self.txt_name.text().startswith('New Program'):
+                prefix = self.ctx.lang.string('DES_NEW_PROGRAM', 'New Program {0}')
+                prefix = prefix.split('{0}')[0].strip()
+                name = self.txt_name.text()
+                if name.startswith('New Program') or (prefix and name.startswith(prefix)):
                     base = ntpath.basename(path)
                     self.txt_name.setText(base.rsplit('.', 1)[0] if '.' in base else base)
                 self._set_link(path)

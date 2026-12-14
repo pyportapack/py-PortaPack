@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import QRect, Qt, QTimer
+from PySide6.QtCore import QLibraryInfo, QLocale, QRect, Qt, QTimer, QTranslator
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QGridLayout, QLabel, QListWidget,
                                QVBoxLayout, QWidget)
@@ -180,6 +180,31 @@ class FirstChoiceDialog(QDialog):
     def selected_code(self) -> str | None:
         row = self.lsb_menu_files.currentRow()
         return self._codes[row] if 0 <= row < len(self._codes) else None
+
+
+# ----------------------------------------------------------------------
+# Traduzioni di Qt (pulsanti Si'/No, OK/Annulla, finestre di sistema)
+# ----------------------------------------------------------------------
+_translators: list[QTranslator] = []
+
+
+def install_qt_translator(app, culture: str) -> bool:
+    """Testi standard di Qt nella lingua del menu (qtbase_<xx>.qm di PySide6).
+
+    L'originale usava i testi di Windows nella lingua del sistema; qui
+    seguono la lingua scelta nel menu.
+    """
+    for old in _translators:
+        app.removeTranslator(old)
+    _translators.clear()
+    QLocale.setDefault(QLocale(culture))
+    folder = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+    translator = QTranslator(app)
+    if not translator.load(f'qtbase_{culture}', folder):
+        return False
+    app.installTranslator(translator)
+    _translators.append(translator)
+    return True
 
 
 def choose_template(templates: dict[str, str]) -> str | None:

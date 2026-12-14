@@ -69,6 +69,18 @@ class TestStartupForms(unittest.TestCase):
         self.assertEqual(dialog.selected_code(), 'it')
         self.assertIsNone(choose_template({}))
 
+    def test_qt_translator_yes_no(self):
+        from PySide6.QtWidgets import QDialogButtonBox
+        from py_portapack.ui.startup import install_qt_translator
+        try:
+            self.assertTrue(install_qt_translator(self.app, 'it'))
+            box = QDialogButtonBox(QDialogButtonBox.StandardButton.Yes
+                                   | QDialogButtonBox.StandardButton.No)
+            texts = {b.text().replace('&', '') for b in box.buttons()}
+            self.assertEqual(texts, {'Sì', 'No'})
+        finally:
+            install_qt_translator(self.app, 'en')
+
     def test_splash_fades(self):
         from py_portapack.ui.startup import SplashScreen
         splash = SplashScreen()
@@ -236,6 +248,39 @@ class TestTreeMove(unittest.TestCase):
         self.assertEqual(self.cat.children, [self.prog, self.sub])
         self.assertTrue(self.move(self.prog, None, self.Pos.OnViewport))
         self.assertIs(self.root.children[-1], self.prog)
+
+    def test_drag_reported_as_move_keeps_item(self):
+        """Windows chiude il drag con MoveAction: la voce non deve sparire dall'albero."""
+        from PySide6.QtCore import QPointF, Qt
+        from PySide6.QtGui import QDrag, QDropEvent
+        tree = self.win.tree
+        tree.setCurrentItem(self.item(self.prog))
+        target = self.item(self.cat)
+
+        class Ev(QDropEvent):
+            def source(self_):
+                return tree
+
+        def fake_exec(drag, *args):
+            pos = QPointF(tree.visualItemRect(target).center())
+            tree.dropEvent(Ev(pos, Qt.DropAction.MoveAction, drag.mimeData(),
+                              Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+            return Qt.DropAction.MoveAction
+
+        with mock.patch.object(QDrag, 'exec', fake_exec):
+            tree.startDrag(Qt.DropAction.MoveAction)
+        self.assertIn(self.prog, self.cat.children)
+        self.assertIsNotNone(self.item(self.prog))
+        self.assertIs(self.item(self.prog).parent(), target)
+
+    def test_new_names_first_free_number(self):
+        cat = self.win.lang.string('DES_NEW_CATEGORY', 'New Category {0}')
+        prog = self.win.lang.string('DES_NEW_PROGRAM', 'New Program {0}')
+        self.assertIn('{0}', cat)
+        self.assertEqual(self.win.new_name('DES_NEW_CATEGORY', '', True), cat.format(1))
+        self.cat.text = cat.format(1)
+        self.assertEqual(self.win.new_name('DES_NEW_CATEGORY', '', True), cat.format(2))
+        self.assertEqual(self.win.new_name('DES_NEW_PROGRAM', '', False), prog.format(1))
 
     def test_refused(self):
         other = self.root.children[0]

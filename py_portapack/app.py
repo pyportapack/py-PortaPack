@@ -166,6 +166,8 @@ def main(argv: list[str] | None = None) -> int:
             time.sleep(0.015)
 
     ctx = build_context(root, first, choose_template, show_splash)
+    from .ui.startup import install_qt_translator
+    install_qt_translator(app, ctx.lang.culture)
     from .ui.main_window import MainWindow
     window = MainWindow(ctx)
     window.splash = splash
