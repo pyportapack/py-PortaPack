@@ -15,12 +15,12 @@ VSVersionInfo(
       StringTable('041004B0', [
         StringStruct('CompanyName', 'py-PortaPack'),
         StringStruct('FileDescription', 'py-PortaPack Menu - Your portable software suite, powered by Python'),
-        StringStruct('FileVersion', '1.0b2'),
+        StringStruct('FileVersion', '1.0b3'),
         StringStruct('InternalName', 'py-PortaPack'),
         StringStruct('LegalCopyright', 'GNU General Public License v3 or later - original winPenPack Net Menu (c) 2005-2018 Danilo Leggieri and winPenPack Development Team'),
         StringStruct('OriginalFilename', 'py-PortaPack.exe'),
         StringStruct('ProductName', 'py-PortaPack'),
-        StringStruct('ProductVersion', '1.0b2'),
+        StringStruct('ProductVersion', '1.0b3'),
         StringStruct('Comments', 'Vibe coded Python clone, distributed as bytecode (PyInstaller).'),
       ])
     ]),

@@ -31,4 +31,4 @@
 # ------------------------------------------------------------------------------
 """py-PortaPack: clone Python del winPenPack Net Menu 2.9.71."""
 
-VERSION = '1.0b2'
+VERSION = '1.0b3'
