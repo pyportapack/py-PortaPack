@@ -31,13 +31,13 @@ from .menu import (ActionOnExe, AutorunMode, HotKeyCode, HotKeyModifier, LeafTyp
 from .menu_xml import (MenuDocument, apply_legacy_settings, check_icons, load_menu,
                        menu_to_bytes, menu_to_text, parse_menu, save_menu)
 from .options import Options
-from .paths import Layout, detect_layout, initialize_environment
+from .paths import Layout, detect_layout, initialize_environment, install_folder_icons
 
 __all__ = [
     'ActionOnExe', 'AutorunMode', 'HotKeyCode', 'HotKeyModifier', 'IniFile', 'Layout',
     'LeafType', 'LinkType', 'MenuComponent', 'MenuDocument', 'MenuGroupSoftware', 'MenuItem',
     'MenuLeaf', 'MenuNode', 'MenuSeparator', 'Options', 'WindowState', 'apply_legacy_settings',
-    'check_icons', 'clear_backup', 'detect_layout', 'get_link_type', 'initialize_environment',
+    'check_icons', 'clear_backup', 'detect_layout', 'get_link_type', 'initialize_environment', 'install_folder_icons',
     'load_menu', 'make_backup', 'make_daily_backup', 'menu_to_bytes', 'menu_to_text',
     'parse_menu', 'save_menu',
 ]

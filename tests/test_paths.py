@@ -281,3 +281,37 @@ class TestBundledNames(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class FolderIconsTest(TempRoot):
+    """install_folder_icons (aggiunta 1.0b2): icone alternative in FolderIcons."""
+
+    def test_copia_solo_le_mancanti(self):
+        src = os.path.join(self.root, 'src')
+        os.makedirs(src)
+        for name, data in (('oro.ico', b'oro'), ('oro_pieno.ico', b'pieno'), ('leggimi.txt', b'x')):
+            with open(os.path.join(src, name), 'wb') as f:
+                f.write(data)
+        layout = P.detect_layout(self.root)
+        self.assertEqual(P.install_folder_icons(layout, src), [])
+        dest = layout.folder_icons_dir
+        self.assertEqual(sorted(os.listdir(dest)), ['oro.ico', 'oro_pieno.ico'])
+        # un'icona modificata dall'utente resta; una cancellata torna
+        with open(os.path.join(dest, 'oro.ico'), 'wb') as f:
+            f.write(b'mia')
+        os.remove(os.path.join(dest, 'oro_pieno.ico'))
+        self.assertEqual(P.install_folder_icons(layout, src), [])
+        with open(os.path.join(dest, 'oro.ico'), 'rb') as f:
+            self.assertEqual(f.read(), b'mia')
+        self.assertTrue(os.path.isfile(os.path.join(dest, 'oro_pieno.ico')))
+
+    def test_sorgente_mancante(self):
+        layout = P.detect_layout(self.root)
+        self.assertEqual(P.install_folder_icons(layout, os.path.join(self.root, 'nessuna')), [])
+        self.assertFalse(os.path.isdir(layout.folder_icons_dir))
+
+    def test_icone_del_repository(self):
+        from py_portapack.app import folder_icons_source
+        names = os.listdir(folder_icons_source())
+        for name in ('oro.ico', 'oro_pieno.ico', 'bronzo_pieno.ico', 'verde_O.ico'):
+            self.assertIn(name, names)

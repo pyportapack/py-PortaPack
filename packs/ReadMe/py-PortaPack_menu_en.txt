@@ -67,6 +67,16 @@ The same menu comes in two forms:
 ------------
 
 ------
+1.0b2
+------
+[Add]
+New alternative icons yellow, magenta, cyan, gold, silver and bronze, normal
+and filled. All alternative icons are inside the exe: from the first start
+they are in User\py-portapack_launcher\FolderIcons, and deleted ones come
+back at the next start.
+
+
+------
 1.0b1
 ------
 [Add]

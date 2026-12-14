@@ -43,7 +43,7 @@ from .i18n import Language
 from .model.backup import make_backup
 from .model.menu_xml import MenuDocument, apply_legacy_settings, check_icons, load_menu
 from .model.options import Options
-from .model.paths import Layout, detect_layout, initialize_environment
+from .model.paths import Layout, detect_layout, initialize_environment, install_folder_icons
 from .shell import winapi
 from .shell.launch import ItemShell
 from .shell.mru import MruQueue
@@ -108,6 +108,16 @@ def default_root() -> str:
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def folder_icons_source() -> str:
+    """Icone alternative incluse nell'exe (build.bat: resources\\FolderIcons);
+    avviando dai sorgenti, la cartella alternative-icons del repository."""
+    package = os.path.dirname(os.path.abspath(__file__))
+    packed = os.path.join(package, 'resources', 'FolderIcons')
+    if os.path.isdir(packed):
+        return packed
+    return os.path.join(os.path.dirname(package), 'alternative-icons')
+
+
 def build_context(root_dir: str, first_instance: bool = True, choose_template=None,
                   before_load=None) -> AppContext:
     """Passi 4 e 5 dell'avvio, senza interfaccia (usato anche dai test).
@@ -117,6 +127,7 @@ def build_context(root_dir: str, first_instance: bool = True, choose_template=No
     """
     layout = detect_layout(root_dir)
     errors = initialize_environment(layout)
+    errors += install_folder_icons(layout, folder_icons_source())
     options = Options(layout.menu_ini, root_dir)
     if not os.path.isfile(layout.menu_file):
         templates = layout.menu_templates()

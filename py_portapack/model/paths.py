@@ -359,6 +359,33 @@ def initialize_environment(layout: Layout) -> list[str]:
     return errors
 
 
+def install_folder_icons(layout: Layout, source_dir: str) -> list[str]:
+    """Copia in User\\<menu>\\FolderIcons le icone .ico di source_dir che mancano.
+
+    Aggiunta di py-PortaPack (dalla 1.0b2): le icone alternative (normali e
+    _pieno) sono dentro l'exe e si scrivono al primo avvio; quelle cancellate
+    tornano all'avvio successivo, quelle gia' presenti non si toccano.
+    Restituisce l'elenco degli errori, come initialize_environment.
+    """
+    errors: list[str] = []
+    try:
+        names = sorted(n for n in os.listdir(source_dir) if n.lower().endswith('.ico'))
+    except OSError:
+        return errors
+    target = layout.folder_icons_dir
+    for name in names:
+        dest = ntpath.join(target, name)
+        if os.path.isfile(dest):
+            continue
+        try:
+            os.makedirs(target, exist_ok=True)
+            with open(os.path.join(source_dir, name), 'rb') as src, open(dest, 'wb') as out:
+                out.write(src.read())
+        except OSError as exc:
+            errors.append(f"Unable to Create '{dest}' : {exc}")
+    return errors
+
+
 # ------------------------------------------------------------------------------
 # Globals.RelativeToAbsolute / AbsoluteToRelative / AbsoluteToMetaRelative
 # ------------------------------------------------------------------------------
