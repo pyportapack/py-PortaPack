@@ -64,6 +64,7 @@ CATEGORIES = {
     'py-MagicMailMonitor': ('Internet', 'E-mail client/E-mail monitor'),
     'py-MameCommander': ('Giochi', 'Emulatori'),
     'py-MPC-HC': ('Multimedia', 'Lettori multimediali'),
+    'py-OBS-Studio': ('Multimedia', 'Registrazione video'),
     'py-SciTE': ('Sviluppo/Web', 'Editor testuali/esadecimali'),
     'py-Supremo': ('Internet', 'Controllo remoto'),
     'py-Terminals': ('Internet', 'Controllo remoto'),
