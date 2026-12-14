@@ -1,0 +1,426 @@
+# -*- coding: utf-8 -*-
+# Parte di py-PortaPack (GPL v3 o successiva): build dei pack della suite.
+"""Crea un pack di py-PortaPack (la suite pronta da estrarre), come i pack di
+winPenPack: la struttura delle cartelle, il menu e, se il pack li prevede, i
+pacchetti dei launcher di py-Software.
+
+Uso (di solito tramite build_pack.bat):
+
+    python packs\\build_pack.py <Nome | cartella del pack | pack.ini> [opzioni]
+
+Ogni pack ha una cartella in packs\\ con il suo pack.ini (impostazioni di
+build, non distribuite), come i progetti di py-Software con build.ini:
+
+    packs\\Menu\\pack.ini        solo il menu e la struttura, senza programmi
+    packs\\Essentials\\pack.ini  i programmi essenziali
+    packs\\Standard\\pack.ini    i programmi di winPenPack 4.5.1
+    packs\\Giga\\pack.ini        predisposto (per ora uguale a Standard)
+
+pack.ini:
+
+    [Pack]
+    Name=Standard           nome del pack (predefinito: la cartella)
+    Version=0.1             versione del pack (predefinita: quella del menu)
+    Description=...         riga mostrata da --list
+
+    [Software]
+    ; py-<Nome>=Categoria del menu (vuota: voce in cima al menu)
+    py-VideoLAN=Multimedia
+
+    [Portable]
+    ; <Nome>=Categoria|exe: programmi gia' portatili, senza launcher
+    ; (exe relativo a Bin\\<Nome>, anche con * se il nome ha la versione)
+    SumatraPDF=Ufficio|SumatraPDF*.exe
+
+Il risultato, in dist\\packs\\ (o --out):
+
+    py-PortaPack_<Nome>_<Version>_win64\\      la cartella del pack
+        py-PortaPack.exe                       il menu (se c'e', vedi --menu)
+        ReadMe\\                               le note del pack (packs\\ReadMe\\)
+        py-PortaPack\\                          Bin, User, Lib, Documents, ...
+            py-Drive\\py-Launch.cfg             come lo crea il menu
+            py-Drive\\py-<Nome>.exe / .ini      i launcher dei pacchetti
+            ReadMe\\<pacchetto>\\               le note di ogni pacchetto
+            User\\py-portapack_launcher\\py-portapack.xml   menu con i programmi
+    py-PortaPack_<Nome>_<Version>_win64.zip    lo stesso, compresso
+
+Con la build onedir del menu (--menu dist\\onedir\\py-PortaPack.exe) il nome
+diventa py-PortaPack_<Nome>_<Version>_onedir_win64.
+
+I pacchetti sono gli zip di build_custom di py-Launch
+(py-<Nome>_<versione>_win64|win32_rev<N>[_launcher].zip, senza i .source.zip):
+si cercano in --packages, predefinita dist\\py-Software accanto a py-Launch
+(..\\py-Launch o ..\\py-Launcher). Se ce n'e' piu' d'uno si prende il piu'
+recente.
+
+I programmi di [Portable] non hanno un launcher: il loro zip (o exe) ufficiale
+sta in <packages>\\portable\\<Nome>\\, viene estratto in Bin\\<Nome>\\ (senza la
+cartella principale dello zip, se ce n'e' una sola) e la voce del menu avvia
+direttamente Bin\\<Nome>\\<exe>.
+
+Opzioni:
+  --list           elenca i pack di packs\\ ed esce
+  --packages DIR   cartella con i pacchetti (sottocartelle py-<Nome>\\ ammesse)
+  --menu FILE      py-PortaPack.exe da mettere nel pack (predefinito
+                   dist\\onefile\\py-PortaPack.exe del repository, se esiste);
+                   con una build onedir si copia anche py-PortaPack-runtime\\
+  --skip-missing   salta i pacchetti che non trova invece di fermarsi
+  --no-zip         crea solo la cartella
+  --out DIR        cartella di uscita (predefinita dist\\packs del repository)
+"""
+from __future__ import annotations
+
+import argparse
+import configparser
+import glob
+import ntpath
+import os
+import re
+import shutil
+import sys
+import zipfile
+
+PACKS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(PACKS)
+sys.path.insert(0, REPO)
+
+from py_portapack import VERSION  # noqa: E402
+from py_portapack.model.menu import MenuItem, MenuNode  # noqa: E402
+from py_portapack.model.menu_xml import save_menu  # noqa: E402
+from py_portapack.model.paths import (  # noqa: E402
+    detect_layout, initialize_environment)
+
+PACK_INI = 'pack.ini'
+MENU_EXE = 'py-PortaPack.exe'
+MENU_RUNTIME = 'py-PortaPack-runtime'     # build onedir (build.bat)
+# Cartelle di un pacchetto di build_custom che vanno nella cartella dati
+# della suite (Home, Bin e Lib del cfg dei launcher puntano li').
+PACKAGE_DIRS = ('Bin', 'User', 'Lib')
+README_DIR = 'ReadMe'
+PACKAGE_RE = re.compile(r'_win(64|32)_rev\d+(_launcher)?\.zip$', re.I)
+PORTABLE_DIR = 'portable'               # <packages>\\portable\\<Nome>\\
+# Note del pack (packs\\ReadMe\\), copiate in ReadMe\\ accanto al menu come
+# ReadMe\\ di wpp_menu_net_2.9.71.zip; %VERSION% diventa la versione del pack.
+PACK_README = os.path.join(PACKS, 'ReadMe')
+
+
+class PackError(Exception):
+    """Errore che ferma il build, con un messaggio per l'utente."""
+
+
+# ------------------------------------------------------------------------------
+# pack.ini
+# ------------------------------------------------------------------------------
+
+class Pack:
+    """Impostazioni di un pack lette da pack.ini."""
+
+    def __init__(self, ini_path: str):
+        self.ini_path = ini_path
+        parser = configparser.ConfigParser(interpolation=None, delimiters=('=',),
+                                           comment_prefixes=(';', '#'),
+                                           inline_comment_prefixes=None)
+        parser.optionxform = str            # chiavi con le maiuscole (py-VideoLAN)
+        with open(ini_path, encoding='utf-8-sig') as f:
+            parser.read_file(f)
+        folder = os.path.basename(os.path.dirname(ini_path))
+        sec = parser['Pack'] if parser.has_section('Pack') else {}
+        self.name = sec.get('Name', '').strip() or folder
+        self.version = sec.get('Version', '').strip() or VERSION
+        self.description = sec.get('Description', '').strip()
+        self.software: list[tuple[str, str]] = []
+        if parser.has_section('Software'):
+            for key, value in parser.items('Software'):
+                name = key.strip()
+                if not name.lower().startswith('py-'):
+                    raise PackError(f"{ini_path}: '{name}' non e' un pacchetto py-<Nome>")
+                self.software.append((name, value.strip()))
+        # [Portable]: (Nome, categoria, exe relativo a Bin\\<Nome>)
+        self.portable: list[tuple[str, str, str]] = []
+        if parser.has_section('Portable'):
+            for key, value in parser.items('Portable'):
+                name = key.strip()
+                category, sep, exe = value.partition('|')
+                if not sep or not exe.strip() or not re.fullmatch(r'[\w.+-]+', name):
+                    raise PackError(f"{ini_path}: [Portable] {name}={value}: serve Categoria|exe")
+                self.portable.append((name, category.strip(), exe.strip()))
+
+    @property
+    def base_name(self) -> str:
+        return self.file_name()
+
+    def file_name(self, onedir: bool = False) -> str:
+        """Nome della cartella e dello zip; con la build onedir del menu
+        (pacchetto a parte, per chi ha problemi di velocita') c'e' _onedir."""
+        variant = '_onedir' if onedir else ''
+        return f'py-PortaPack_{self.name}_{self.version}{variant}_win64'
+
+
+def find_pack(spec: str) -> Pack:
+    """Nome di un pack di packs\\, cartella che contiene pack.ini, o pack.ini."""
+    candidates = [spec, os.path.join(spec, PACK_INI), os.path.join(PACKS, spec, PACK_INI)]
+    for path in candidates:
+        if os.path.isfile(path):
+            return Pack(os.path.abspath(path))
+    raise PackError(f"Pack '{spec}' non trovato (manca {PACK_INI})")
+
+
+def list_packs() -> list[Pack]:
+    return [Pack(p) for p in sorted(glob.glob(os.path.join(PACKS, '*', PACK_INI)))]
+
+
+# ------------------------------------------------------------------------------
+# Pacchetti dei launcher
+# ------------------------------------------------------------------------------
+
+def default_packages_dir() -> str | None:
+    parent = os.path.dirname(REPO)
+    for launch in ('py-Launch', 'py-Launcher'):
+        path = os.path.join(parent, launch, 'dist', 'py-Software')
+        if os.path.isdir(path):
+            return path
+    return None
+
+
+def find_package(packages_dir: str, name: str) -> str | None:
+    """Zip piu' recente di py-<Nome> in packages_dir o in packages_dir\\py-<Nome>."""
+    found = []
+    for folder in (packages_dir, os.path.join(packages_dir, name)):
+        for path in glob.glob(os.path.join(folder, glob.escape(name) + '_*.zip')):
+            if PACKAGE_RE.search(os.path.basename(path)):
+                found.append(path)
+    if not found:
+        return None
+    return max(found, key=lambda p: (os.path.getmtime(p), p))
+
+
+def install_package(zip_path: str, name: str, data_dir: str, drive_dir: str) -> str:
+    """Estrae un pacchetto nella suite e restituisce il launcher (relativo).
+
+    py-<Nome>.exe e .ini vanno nella cartella dei launcher, Bin\\ User\\ Lib\\
+    nella cartella dati, ReadMe\\ in ReadMe\\<pacchetto>\\.
+    """
+    exe = None
+    with zipfile.ZipFile(zip_path) as zf:
+        for info in zf.infolist():
+            parts = [p for p in info.filename.replace('\\', '/').split('/') if p]
+            if not parts or '..' in parts or ':' in parts[0]:
+                raise PackError(f'{zip_path}: percorso non valido {info.filename!r}')
+            if len(parts) == 1 and not info.is_dir():
+                target = os.path.join(drive_dir, parts[0])
+                if parts[0].lower().endswith('.exe'):
+                    exe = parts[0]
+            elif parts[0] in PACKAGE_DIRS:
+                target = os.path.join(data_dir, *parts)
+            elif parts[0] == README_DIR:
+                target = os.path.join(data_dir, README_DIR, name, *parts[1:])
+            else:
+                raise PackError(f'{zip_path}: elemento inatteso {info.filename!r}')
+            if info.is_dir():
+                os.makedirs(target, exist_ok=True)
+                continue
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with zf.open(info) as src, open(target, 'wb') as dst:
+                shutil.copyfileobj(src, dst)
+    if exe is None:
+        raise PackError(f'{zip_path}: manca il launcher {name}.exe')
+    return exe
+
+
+def find_portable(packages_dir: str, name: str) -> str | None:
+    """Zip (o exe) piu' recente di un programma portatile in <packages>\\portable\\<Nome>."""
+    folder = os.path.join(packages_dir, PORTABLE_DIR, name)
+    found = [p for p in glob.glob(os.path.join(folder, '*'))
+             if os.path.isfile(p) and p.lower().endswith(('.zip', '.exe'))]
+    if not found:
+        return None
+    return max(found, key=lambda p: (os.path.getmtime(p), p))
+
+
+def install_portable(path: str, name: str, data_dir: str) -> str:
+    """Copia un programma portatile in Bin\\<Nome>\\ e restituisce la cartella."""
+    bin_dir = os.path.join(data_dir, 'Bin', name)
+    os.makedirs(bin_dir, exist_ok=True)
+    if path.lower().endswith('.exe'):
+        shutil.copy2(path, bin_dir)
+        return bin_dir
+    with zipfile.ZipFile(path) as zf:
+        infos = [i for i in zf.infolist() if i.filename.strip('/\\')]
+        tops = {i.filename.replace('\\', '/').split('/')[0] for i in infos}
+        strip = len(tops) == 1 and any('/' in i.filename.replace('\\', '/').strip('/') for i in infos)
+        for info in infos:
+            parts = [p for p in info.filename.replace('\\', '/').split('/') if p]
+            if '..' in parts or ':' in parts[0]:
+                raise PackError(f'{path}: percorso non valido {info.filename!r}')
+            if strip:
+                parts = parts[1:]
+                if not parts:
+                    continue
+            target = os.path.join(bin_dir, *parts)
+            if info.is_dir():
+                os.makedirs(target, exist_ok=True)
+                continue
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with zf.open(info) as src, open(target, 'wb') as dst:
+                shutil.copyfileobj(src, dst)
+    return bin_dir
+
+
+# ------------------------------------------------------------------------------
+# Menu
+# ------------------------------------------------------------------------------
+
+def build_menu(entries: list[tuple[str, str, str]]) -> MenuNode:
+    """Menu con una voce per programma: (categoria, testo, percorso)."""
+    root = MenuNode('')
+    categories: dict[str, MenuNode] = {}
+    for category, text, link in entries:
+        parent = root
+        if category:
+            parent = categories.get(category.casefold())
+            if parent is None:
+                parent = categories[category.casefold()] = MenuNode(category)
+                root.add(parent)
+        item = MenuItem(text)
+        item.link = link
+        parent.add(item)
+    return root
+
+
+# ------------------------------------------------------------------------------
+# Build
+# ------------------------------------------------------------------------------
+
+def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
+          menu_exe: str | None = None, skip_missing: bool = False,
+          make_zip: bool = True, log=print) -> str:
+    """Crea il pack e restituisce la cartella (o lo zip, se make_zip)."""
+    runtime = None
+    if menu_exe:
+        runtime = os.path.join(os.path.dirname(os.path.abspath(menu_exe)), MENU_RUNTIME)
+        if not os.path.isdir(runtime):
+            runtime = None
+    target = os.path.join(out_dir, pack.file_name(onedir=runtime is not None))
+    if os.path.exists(target):
+        shutil.rmtree(target)
+    os.makedirs(target)
+
+    layout = detect_layout(target)          # nessuna cartella: py-PortaPack\ e py-Drive\
+    errors = initialize_environment(layout)
+    if errors:
+        raise PackError('; '.join(errors))
+
+    if menu_exe:
+        shutil.copy2(menu_exe, os.path.join(target, MENU_EXE))
+        # Build onedir: il runtime accanto all'exe va copiato con lui.
+        if runtime:
+            shutil.copytree(runtime, os.path.join(target, MENU_RUNTIME))
+    else:
+        log(f'[AVVISO] {MENU_EXE} non trovato: il pack non contiene il menu.')
+    copy_readme(pack, target)
+
+    entries = []
+    if (pack.software or pack.portable) and (not packages_dir or not os.path.isdir(packages_dir)):
+        raise PackError('Cartella dei pacchetti non trovata: usa --packages')
+    if pack.software:
+        for name, category in pack.software:
+            zip_path = find_package(packages_dir, name)
+            if zip_path is None:
+                if skip_missing:
+                    log(f'[AVVISO] {name}: pacchetto non trovato, saltato.')
+                    continue
+                raise PackError(f'{name}: pacchetto non trovato in {packages_dir}')
+            log(f'{name}: {os.path.basename(zip_path)}')
+            exe = install_package(zip_path, name, layout.data_dir, layout.drive_dir)
+            link = ntpath.join(layout.data_name, layout.drive_name, exe)
+            # Testo della voce = nome del pacchetto, come X-<Nome> in wPP: la
+            # ricerca degli aggiornamenti confronta il testo con <name> di update.xml.
+            entries.append((category, name, link))
+    for name, category, exe in pack.portable:
+        path = find_portable(packages_dir, name)
+        if path is None:
+            if skip_missing:
+                log(f'[AVVISO] {name}: programma portatile non trovato, saltato.')
+                continue
+            raise PackError(f'{name}: niente in {os.path.join(packages_dir, PORTABLE_DIR, name)}')
+        log(f'{name} (portatile): {os.path.basename(path)}')
+        bin_dir = install_portable(path, name, layout.data_dir)
+        if any(c in exe for c in '*?'):     # es. SumatraPDF*.exe: nome con la versione
+            matches = sorted(glob.glob(os.path.join(bin_dir, exe)))
+            exe = os.path.relpath(matches[-1], bin_dir) if matches else exe
+        if not os.path.isfile(os.path.join(bin_dir, exe)):
+            raise PackError(f'{name}: {exe} non trovato in {bin_dir}')
+        entries.append((category, name, ntpath.join(layout.data_name, 'Bin', name, exe)))
+    if entries:
+        save_menu(build_menu(entries), layout.menu_file)
+    # Senza programmi il menu resta da creare: al primo avvio chiede la lingua
+    # e copia il modello, come l'originale.
+
+    if not make_zip:
+        return target
+    zip_path = target + '.zip'
+    if os.path.exists(zip_path):
+        os.remove(zip_path)
+    with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for folder, dirs, files in os.walk(target):
+            dirs.sort()
+            rel = os.path.relpath(folder, out_dir)
+            if not dirs and not files:
+                zf.write(folder, rel + '/')          # cartelle vuote della struttura
+            for f in sorted(files):
+                zf.write(os.path.join(folder, f), os.path.join(rel, f))
+    return zip_path
+
+
+def copy_readme(pack: Pack, target: str, source: str = PACK_README) -> None:
+    """Note del pack in ReadMe\\ accanto al menu (come wpp_menu_net)."""
+    if not os.path.isdir(source):
+        return
+    dest = os.path.join(target, README_DIR)
+    os.makedirs(dest, exist_ok=True)
+    for name in sorted(os.listdir(source)):
+        src = os.path.join(source, name)
+        if not os.path.isfile(src):
+            continue
+        with open(src, 'rb') as f:
+            data = f.read()
+        if name.lower().endswith(('.txt', '.html')):
+            data = data.replace(b'%VERSION%', pack.version.encode('ascii'))
+        with open(os.path.join(dest, name), 'wb') as f:
+            f.write(data)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog='build_pack', description=__doc__.split('\n\n')[0])
+    ap.add_argument('pack', nargs='?', help='nome del pack, cartella o pack.ini')
+    ap.add_argument('--list', action='store_true')
+    ap.add_argument('--packages')
+    ap.add_argument('--menu')
+    ap.add_argument('--skip-missing', action='store_true')
+    ap.add_argument('--no-zip', action='store_true')
+    ap.add_argument('--out', default=os.path.join(REPO, 'dist', 'packs'))
+    args = ap.parse_args(argv)
+    try:
+        if args.list or not args.pack:
+            for p in list_packs():
+                print(f'{p.name:<10} {len(p.software):>3} programmi  {p.description}')
+            return 0 if args.list else 1
+        pack = find_pack(args.pack)
+        menu = args.menu
+        if menu is None:
+            default = os.path.join(REPO, 'dist', 'onefile', MENU_EXE)
+            menu = default if os.path.isfile(default) else None
+        elif not os.path.isfile(menu):
+            raise PackError(f'{menu} non trovato')
+        result = build(pack, os.path.abspath(args.out),
+                       args.packages or default_packages_dir(), menu,
+                       args.skip_missing, not args.no_zip)
+    except (PackError, OSError, configparser.Error, zipfile.BadZipFile) as exc:
+        print(f'[ERRORE] {exc}', file=sys.stderr)
+        return 1
+    print(f'Creato {result}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

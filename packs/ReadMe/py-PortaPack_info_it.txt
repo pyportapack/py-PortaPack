@@ -1,0 +1,64 @@
+﻿---------------------------------------------------------------------
+py-PortaPack - Your portable software suite, powered by Python.
+Copyright (C) 2026 py-PortaPack contributors
+---------------------------------------------------------------------
+
+https://pyportapack.github.io/
+https://github.com/pyportapack
+https://sourceforge.net/projects/py-portapack/
+Licenza: GNU General Public License v3 o successiva (license_it.txt)
+
+
+====================
+Progetto py-PortaPack
+====================
+
+
+------
+Indice
+------
+1. Informazioni sul progetto py-PortaPack
+2. Licenza e copyright
+3. Supporto
+4. Contatti
+
+
+
+1. Informazioni sul progetto py-PortaPack
+-----------------------------------------
+py-PortaPack è una suite di programmi portatili per Windows 10/11 a 64 bit:
+ogni programma si avvia da una sua cartella, anche su una chiavetta USB, e tiene
+lì impostazioni e dati, senza installazione.
+
+Il progetto comprende:
+- py-PortaPack Menu, il menu che raccoglie e avvia i programmi;
+- py-Launch, il launcher che rende portatile un programma;
+- py-Software, i progetti dei launcher, uno per programma;
+- py-MultiPack, che avvia insieme più suite.
+
+py-PortaPack Menu e py-Launch sono cloni Python indipendenti del winPenPack Net
+Menu e di X-Launcher, nati dall'idea e dal lavoro del progetto winPenPack
+(http://www.winpenpack.com/). Non sono prodotti ufficiali di winPenPack e non
+sono affiliati al winPenPack Team. Codice scritto con l'assistenza di un'IA
+(Claude) e verificato con test automatici.
+
+
+
+2. Licenza e copyright
+----------------------
+Leggere il file license_it.txt
+
+
+
+3. Supporto
+-----------
+Per segnalare problemi usare le "Issues" di GitHub:
+https://github.com/pyportapack/py-PortaPack/issues
+
+
+
+4. Contatti
+-----------
+Il sito di py-PortaPack è https://pyportapack.github.io/
+Il codice è su GitHub: https://github.com/pyportapack
+I pacchetti sono su SourceForge: https://sourceforge.net/projects/py-portapack/

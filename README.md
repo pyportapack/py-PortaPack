@@ -53,11 +53,60 @@ clone of the winPenPack menu (winPenPack Net Menu).*
 
 ### Stato
 
-py-PortaPack Menu sarà il clone Python del menu di winPenPack: lo stesso menu
-ad albero, con icona nella tray, per cercare e avviare i programmi portatili.
-È in fase di progettazione: questo repository ne conterrà i sorgenti. Nel frattempo ogni programma si usa da solo: scarica il
-pacchetto da [SourceForge](https://sourceforge.net/projects/py-portapack/files/),
-estrailo e avvia `py-<Nome>.exe`.
+py-PortaPack Menu è il clone Python del menu di winPenPack: lo stesso menu ad
+albero, con icona nella tray, per cercare e avviare i programmi portatili. La
+**1.0a1** è la prima versione di prova: si scarica da
+[SourceForge](https://sourceforge.net/projects/py-portapack/files/py-PortaPack/)
+o dalle [release di GitHub](https://github.com/pyportapack/py-PortaPack/releases)
+(`py-PortaPack_Menu_1.0a1_win64.zip`, oppure `_onedir_` se l'avvio dalla
+chiavetta è lento). Sito: https://pyportapack.github.io/
+
+| Fase | Contenuto | Stato |
+|---|---|---|
+| M1 | Modello dati: menu XML, opzioni INI, percorsi, backup | fatta |
+| M2 | Finestra principale (PySide6) | 1.0a1: albero, avvio, tray, recenti, ricerca, modifica, Proprietà, icone, Opzioni |
+| M3–M6 | Opzioni, integrazione con Windows, installazione software, release | da fare |
+
+Nel frattempo ogni programma si usa da solo: scarica il pacchetto da
+[SourceForge](https://sourceforge.net/projects/py-portapack/files/), estrailo e
+avvia `py-<Nome>.exe`.
+
+### Contenuto del repository
+
+| Cartella | Cosa contiene |
+|---|---|
+| `py_portapack/` | il menu: `model/` (menu XML, opzioni INI, percorsi, backup, ricerca; solo libreria standard), `shell/` (avvio dei programmi, recenti), `ui/` (finestra e tray, PySide6), `i18n.py` e `lang/` (le 4 lingue originali) |
+| `packs/` | i pack della suite: [`build_pack.bat`](packs/README.md), una cartella con `pack.ini` per ogni pack (Menu, Essentials, Standard, Giga) e `ReadMe/`, le note messe accanto al menu |
+| `tests/` | test automatici (`python -m unittest`) |
+| `icon/`, `alternative-icons/` | icona del progetto (azzurro_py-PortaPack) e icone alternative |
+
+Compatibilità con winPenPack: stessi formati di file dell'originale (il menu
+XML viene riscritto identico byte per byte); accanto all'exe si usa
+`py-PortaPack\` se esiste, altrimenti `winPenPack\`; i launcher possono stare
+in `py-Drive\` o in `XDrive\` e chiamarsi `py-*` o `X-*`.
+
+### Sviluppo
+
+Windows 10/11 a 64 bit, Python 3.14. Dalla cartella del repository:
+
+```bat
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m py_portapack --root C:\percorso\della\suite
+.venv\Scripts\python -m unittest
+```
+
+Senza `--root` la suite è la cartella del repository (dove si crea
+`py-PortaPack\`, esclusa da git). Senza PySide6 i test dell'interfaccia vengono
+saltati.
+
+Altri comandi:
+
+| Comando | Risultato |
+|---|---|
+| `build.bat [onefile\|onedir]` | `dist\onefile\py-PortaPack.exe` e/o `dist\onedir\` (exe + `py-PortaPack-runtime\`): senza argomento tutte e due, da confrontare |
+| `packs\build_pack.bat <Pack>` | il pack in `dist\packs\` (vedi [packs/README.md](packs/README.md)) |
+| `python tools\make_update.py` | `dist\update\update.xml.zip`, la lista degli aggiornamenti con l'ultima revisione di ogni pacchetto di py-Software su SourceForge, da caricare in `py-Software/` |
 
 ### Dove si trova cosa
 
@@ -65,7 +114,15 @@ estrailo e avvia `py-<Nome>.exe`.
   per creare un nuovo launcher.
 - **py-Software**: un progetto per ogni programma (INI del launcher,
   impostazioni di build, icona).
-- **SourceForge**: i pacchetti pronti, nella cartella `py-Software/`.
+- **SourceForge**: i pacchetti pronti, nella cartella `py-Software/`; i pack
+  della suite andranno in `py-PortaPack/`.
+
+### Licenza
+
+py-PortaPack Menu è distribuito con la GNU General Public License v3 o
+successiva, come i sorgenti del menu originale: vedi [LICENSE](LICENSE).
+winPenPack Net Menu: Roberto Bragaglia (lordjim60), © 2005-2018 Danilo Leggieri
+e winPenPack Development Team; py-PortaPack © 2026 py-PortaPack contributors.
 
 ---
 
@@ -73,12 +130,53 @@ estrailo e avvia `py-<Nome>.exe`.
 
 ### Status
 
-py-PortaPack Menu will be the Python clone of the winPenPack menu: the same
-tree menu, with a tray icon, to search and start the portable programs. It is
-being designed: this repository will hold its source.
+py-PortaPack Menu is the Python clone of the winPenPack menu: the same tree
+menu, with a tray icon, to search and start the portable programs.
+**1.0a1** is the first test release: the data model (M1) is done and the main
+window (M2) has the tree, launching, tray, recent items, search, editing,
+properties, icons and the Options window. Download it from
+[SourceForge](https://sourceforge.net/projects/py-portapack/files/py-PortaPack/)
+or the [GitHub releases](https://github.com/pyportapack/py-PortaPack/releases)
+(`py-PortaPack_Menu_1.0a1_win64.zip`, or `_onedir_` if starting from the USB
+stick is slow). Site: https://pyportapack.github.io/
+
 In the meantime each program can be used on its own: download the package
 from [SourceForge](https://sourceforge.net/projects/py-portapack/files/),
 extract it and run `py-<Name>.exe`.
+
+### Repository contents
+
+| Folder | Contents |
+|---|---|
+| `py_portapack/` | the menu: `model/` (menu XML, INI options, paths, backups, search; standard library only), `shell/` (launching, recent items), `ui/` (window and tray, PySide6), `i18n.py` and `lang/` (the 4 original languages) |
+| `packs/` | the suite packs: [`build_pack.bat`](packs/README.md), one folder with a `pack.ini` per pack (Menu, Essentials, Standard, Giga) and `ReadMe/`, the notes placed next to the menu |
+| `tests/` | automated tests (`python -m unittest`) |
+| `icon/`, `alternative-icons/` | project icon (azzurro_py-PortaPack) and alternative icons |
+
+winPenPack compatibility: same file formats as the original (the menu XML is
+written back byte for byte); next to the executable `py-PortaPack\` is used if
+it exists, otherwise `winPenPack\`; launchers may live in `py-Drive\` or
+`XDrive\` and be named `py-*` or `X-*`.
+
+### Development
+
+64-bit Windows 10/11, Python 3.14. From the repository folder:
+
+```bat
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m py_portapack --root C:\path\to\the\suite
+.venv\Scripts\python -m unittest
+```
+
+Without `--root` the suite is the repository folder (where `py-PortaPack\` is
+created, ignored by git). Without PySide6 the user interface tests are skipped.
+
+Other commands: `build.bat [onefile|onedir]` builds `dist\onefile\py-PortaPack.exe`
+and/or `dist\onedir\` (both by default, to compare); `packs\build_pack.bat <Pack>`
+builds a pack in `dist\packs\`; `python tools\make_update.py` writes
+`dist\update\update.xml.zip`, the update list with the latest revision of each
+py-Software package on SourceForge, to upload to `py-Software/`.
 
 ### Where to find what
 
@@ -86,4 +184,13 @@ extract it and run `py-<Name>.exe`.
   create a new launcher.
 - **py-Software**: one project per program (launcher INI, build settings,
   icon).
-- **SourceForge**: the ready-made packages, in the `py-Software/` folder.
+- **SourceForge**: the ready-made packages, in the `py-Software/` folder.; the suite packs
+  will go in `py-PortaPack/`.
+
+### License
+
+py-PortaPack Menu is released under the GNU General Public License v3 or
+later, like the source code of the original menu: see [LICENSE](LICENSE).
+winPenPack Net Menu by Roberto Bragaglia (lordjim60), © 2005-2018 Danilo
+Leggieri and winPenPack Development Team; py-PortaPack © 2026 py-PortaPack
+contributors.

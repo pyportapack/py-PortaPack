@@ -1,0 +1,485 @@
+# -*- coding: utf-8 -*-
+# ------------------------------------------------------------------------------
+#
+#              py-PortaPack - cartelle, nomi dei file e percorsi relativi
+#
+# ------------------------------------------------------------------------------
+#
+#  Parte di py-PortaPack, clone Python del winPenPack Net Menu 2.9.71.2372.
+#  Autore originale: Roberto Bragaglia (lordjim60). Copyright originale
+#  (c) 2005-2018 Danilo Leggieri and winPenPack Development Team.
+#  Clone Python (c) 2026 py-PortaPack contributors, modifiche dal dicembre 2026.
+#  Licenza GNU General Public License v3 o successiva (come l'originale):
+#  vedi il file LICENSE o https://www.gnu.org/licenses/.
+#
+#  Deriva da App/Globals.vb (costanti PATH_*/FILE_*, RelativeToAbsolute,
+#  AbsoluteToRelative, AbsoluteToMetaRelative, IsWppPath, InitializeEnvironment)
+#  e da MenuItem.IsXSoftware / ConfigFileName (App/Data/Mnu/MenuItem.vb).
+#
+#  Differenza voluta (PIANO.md, decisione 8.2): accanto all'exe si usa
+#    1. py-PortaPack\  se esiste  (nomi py-PortaPack: User\py-portapack_launcher\
+#                                py-portapack.xml, py-PortaPack.ini, py-Drive\);
+#    2. winPenPack\  se esiste  (nomi originali: User\winpenpack_launcher\
+#                                winpenpack.xml, winPenPack.ini);
+#    3. altrimenti si crea py-PortaPack\.
+#  Cartella dei launcher (tabella del piano, sezione 4), in entrambi i casi:
+#  py-Drive\ se esiste, altrimenti XDrive\ se esiste, altrimenti si crea
+#  py-Drive\ (anche dentro winPenPack\: confermato dall'utente il 10/12/2026).
+#  I file dei singoli programmi (wppConfig.ini, wpp_property.ini,
+#  wpp_description.txt) e upgrades.ini mantengono i nomi originali in entrambi
+#  i casi: sono formati condivisi con i pacchetti X-Software.
+#
+# ------------------------------------------------------------------------------
+"""Cartelle e file di py-PortaPack (Globals.vb) e conversione dei percorsi."""
+
+from __future__ import annotations
+
+import ntpath
+import os
+from dataclasses import dataclass
+
+from .vbcompat import (is_valid_uri, net_change_extension, net_get_full_path,
+                       net_get_path_root, net_is_path_rooted, net_path_combine)
+
+# ------------------------------------------------------------------------------
+# Nomi delle due disposizioni
+# ------------------------------------------------------------------------------
+
+KIND_PY = 'py'      # py-PortaPack\ (nomi nuovi)
+KIND_WPP = 'wpp'    # winPenPack\ (nomi originali, Globals.vb)
+
+
+@dataclass(frozen=True)
+class Names:
+    """Nomi di cartelle e file di una disposizione."""
+    data_dir: str           # cartella dati accanto all'exe
+    launcher_dir: str       # sottocartella di User\, Cache\, Backups\
+    menu_file: str          # menu XML
+    menu_ini: str           # opzioni
+    menu_template: str      # modello del menu per lingua ({0} = codice lingua)
+    language_file: str      # file della lingua in Lang\ ({0} = codice lingua)
+    backup_prefix: str      # prefisso dei backup con data e ora
+
+
+PY_NAMES = Names(
+    data_dir='py-PortaPack',
+    launcher_dir='py-portapack_launcher',
+    menu_file='py-portapack.xml',
+    menu_ini='py-PortaPack.ini',
+    menu_template='py-portapack_{0}.xml',
+    language_file='py-PortaPack.{0}.ini',
+    backup_prefix='py-PortaPackLauncher_',
+)
+
+# Globals.vb: PATH_ROOT = "winpenpack\" (minuscolo nel sorgente; il file system
+# di Windows non distingue maiuscole e minuscole, lo zip usa "winPenPack").
+WPP_NAMES = Names(
+    data_dir='winPenPack',
+    launcher_dir='winpenpack_launcher',
+    menu_file='winpenpack.xml',
+    menu_ini='winPenPack.ini',
+    menu_template='winpenpack_{0}.xml',
+    language_file='winPenPack.{0}.ini',
+    backup_prefix='winPenPackLauncher_',
+)
+
+# Cartelle dei launcher riconosciute, in ordine di priorita'; la prima e'
+# quella creata quando non ce n'e' nessuna.
+DRIVE_DIRS = ('py-Drive', 'XDrive')
+# Prefissi dei launcher riconosciuti, in ordine di priorita'.
+LAUNCHER_PREFIXES = ('py-', 'X-')
+# cfg dei launcher riconosciuti: py-Launch (ex py-Launcher, rebranding del
+# 10/12/2026), il vecchio nome py-Launcher.cfg e X-Launcher.cfg dell'originale.
+LAUNCHER_CFGS = ('py-Launch.cfg', 'py-Launcher.cfg', 'X-Launcher.cfg')
+
+# Globals.vb: file con lo stesso nome nelle due disposizioni.
+# Cartella delle icone estratte (PIANO §8.11): dentro la cartella dati,
+# al posto di Cache\winpenpack_launcher\ dell'originale.
+ICONS_DIR_NAME = 'py-PortaPack Icons'
+# Modelli del menu inclusi nel programma (py-portapack_<xx>.xml), offerti da
+# frmFirstChoice quando User\ non ne ha: solo per la cartella py-PortaPack\,
+# perche' i percorsi delle voci la contengono.
+BUNDLED_TEMPLATES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                     'templates')
+
+FILE_INI_UPGRADES = 'upgrades.ini'
+FILE_INI_PORTABLE = 'wppConfig.ini'
+FILE_INI_DESCRIPTION = 'wpp_description.txt'
+FILE_INI_PROPERTY = 'wpp_property.ini'
+
+# Globals.InitializeEnvironment: contenuto di X-Launcher.cfg (StreamWriter,
+# UTF-8 senza BOM, righe terminate da CRLF).
+LAUNCHER_CFG_LINES = (
+    '[Setup]',
+    'UserName=User',
+    'Lang=it',
+    '[FileSystem]',
+    'Root=..',
+    'Temp=@TempDir@\\$ScriptName$',
+    'Cache=@TempDir@\\$ScriptName$\\Cache',
+    'Home=.\\$UserName$',
+    'Bin=.\\Bin',
+    'Lib=.\\Lib',
+    'Doc=.\\Documents',
+    'Backup=.\\Backups',
+    'Download=.\\Downloads',
+)
+
+
+def _existing_name(parent: str, name: str) -> str | None:
+    """Nome reale (con le maiuscole su disco) della cartella name in parent."""
+    try:
+        entries = os.listdir(parent)
+    except OSError:
+        return None
+    wanted = name.casefold()
+    for entry in entries:
+        if entry.casefold() == wanted and os.path.isdir(os.path.join(parent, entry)):
+            return entry
+    return None
+
+
+@dataclass(frozen=True)
+class Layout:
+    """Cartelle e file usati dal menu, calcolati da detect_layout.
+
+    root_dir e' la cartella dell'exe (Globals.CurrentDir: l'originale vi
+    imposta la cartella corrente all'avvio, ApplicationEvents.vb).
+    """
+    root_dir: str
+    kind: str
+    names: Names
+    data_name: str          # nome reale della cartella dati
+    drive_name: str         # nome reale (o da creare) della cartella dei launcher
+
+    # --- Globals.PATH_* -----------------------------------------------------
+    @property
+    def data_dir(self) -> str:          # PATH_ROOT
+        return ntpath.join(self.root_dir, self.data_name)
+
+    def _sub(self, *parts: str) -> str:
+        return ntpath.join(self.data_dir, *parts)
+
+    @property
+    def backup_root(self) -> str:       # PATH_BACKUP
+        return self._sub('Backups')
+
+    @property
+    def backup_dir(self) -> str:        # PATH_BACKUP_WPP
+        return self._sub('Backups', self.names.launcher_dir)
+
+    @property
+    def bin_dir(self) -> str:           # PATH_BIN
+        return self._sub('Bin')
+
+    @property
+    def cache_root(self) -> str:        # PATH_CACHE
+        return self._sub('Cache')
+
+    @property
+    def cache_dir(self) -> str:         # PATH_CACHE_WPP
+        return self._sub('Cache', self.names.launcher_dir)
+
+    @property
+    def icons_dir(self) -> str:
+        """Icone estratte (IconCacher); nell'originale erano in PATH_CACHE_WPP."""
+        return ntpath.join(self.data_dir, ICONS_DIR_NAME)
+
+    @property
+    def documents_dir(self) -> str:     # PATH_DOCUMENTS
+        return self._sub('Documents')
+
+    @property
+    def downloads_dir(self) -> str:     # PATH_DOWNLOADS
+        return self._sub('Downloads')
+
+    @property
+    def lib_dir(self) -> str:           # PATH_LIB
+        return self._sub('Lib')
+
+    @property
+    def user_root(self) -> str:         # PATH_USER
+        return self._sub('User')
+
+    @property
+    def user_dir(self) -> str:          # PATH_USER_WPP
+        return self._sub('User', self.names.launcher_dir)
+
+    @property
+    def folder_icons_dir(self) -> str:  # PATH_USER_WPP_FOLDERICON
+        return ntpath.join(self.user_dir, 'FolderIcons')
+
+    @property
+    def lang_dir(self) -> str:          # PATH_LANG
+        return ntpath.join(self.user_dir, 'Lang')
+
+    @property
+    def drive_dir(self) -> str:         # PATH_XDRIVE
+        return self._sub(self.drive_name)
+
+    # --- Globals.FILE_* -----------------------------------------------------
+    @property
+    def menu_file(self) -> str:         # FILE_MENU
+        return ntpath.join(self.user_dir, self.names.menu_file)
+
+    @property
+    def menu_ini(self) -> str:          # FILE_INI_MENU
+        return ntpath.join(self.user_dir, self.names.menu_ini)
+
+    @property
+    def upgrades_ini(self) -> str:      # FILE_INI_UPGRADES
+        return ntpath.join(self.user_dir, FILE_INI_UPGRADES)
+
+    @property
+    def menu_bak(self) -> str:
+        """DataProviderOldXML.Save: Path.ChangeExtension(FileName, ".bak")."""
+        return net_change_extension(self.menu_file, '.bak')
+
+    def language_file(self, culture: str) -> str:
+        """FILE_INI_LANGUAGE; con py-PortaPack\\ accetta anche winPenPack.<xx>.ini."""
+        own = ntpath.join(self.lang_dir, self.names.language_file.format(culture))
+        if self.kind == KIND_PY and not os.path.isfile(own):
+            old = ntpath.join(self.lang_dir, WPP_NAMES.language_file.format(culture))
+            if os.path.isfile(old):
+                return old
+        return own
+
+    def menu_templates(self) -> dict[str, str]:
+        """Modelli del menu per lingua (frmFirstChoice: "winpenpack_??.xml").
+
+        Con py-PortaPack\\ valgono sia py-portapack_??.xml (prioritari) sia
+        winpenpack_??.xml; se User\\ non ne ha, quelli inclusi nel programma.
+        Restituisce {codice lingua: percorso}.
+        """
+        patterns = [self.names.menu_template]
+        if self.kind == KIND_PY:
+            patterns.append(WPP_NAMES.menu_template)
+        found: dict[str, str] = {}
+        try:
+            entries = sorted(os.listdir(self.user_dir), key=str.casefold)
+        except OSError:
+            return found
+        for pattern in patterns:
+            head, tail = pattern.split('{0}')
+            for entry in entries:
+                low = entry.casefold()
+                if (len(entry) == len(head) + 2 + len(tail)
+                        and low.startswith(head.casefold()) and low.endswith(tail.casefold())):
+                    lang = entry[len(head):len(head) + 2]
+                    found.setdefault(lang.lower(), ntpath.join(self.user_dir, entry))
+        if self.kind == KIND_PY and not found:
+            head, tail = PY_NAMES.menu_template.split('{0}')
+            try:
+                bundled = sorted(os.listdir(BUNDLED_TEMPLATES_DIR), key=str.casefold)
+            except OSError:
+                bundled = []
+            for entry in bundled:
+                low = entry.casefold()
+                if (len(entry) == len(head) + 2 + len(tail)
+                        and low.startswith(head) and low.endswith(tail)):
+                    found[entry[len(head):len(head) + 2].lower()] = os.path.join(
+                        BUNDLED_TEMPLATES_DIR, entry)
+        return found
+
+    # --- Globals.RelativeToAbsolute & co. -----------------------------------
+    def relative_to_absolute(self, file_name: str) -> str:
+        return relative_to_absolute(file_name, self.root_dir)
+
+    def absolute_to_relative(self, file_name: str) -> str:
+        return absolute_to_relative(file_name, self.root_dir)
+
+
+def detect_layout(root_dir: str) -> Layout:
+    """Sceglie la disposizione delle cartelle accanto all'exe (decisione 8.2).
+
+    Non crea nulla: per creare le cartelle mancanti usare
+    initialize_environment.
+    """
+    root_dir = net_get_full_path(root_dir)
+    name = _existing_name(root_dir, PY_NAMES.data_dir)
+    if name is not None:
+        kind, names = KIND_PY, PY_NAMES
+    else:
+        name = _existing_name(root_dir, WPP_NAMES.data_dir)
+        if name is not None:
+            kind, names = KIND_WPP, WPP_NAMES
+        else:
+            kind, names, name = KIND_PY, PY_NAMES, PY_NAMES.data_dir
+    data_dir = ntpath.join(root_dir, name)
+    drive = None
+    for candidate in DRIVE_DIRS:
+        drive = _existing_name(data_dir, candidate)
+        if drive is not None:
+            break
+    if drive is None:
+        drive = DRIVE_DIRS[0]           # nessuna delle due: si crea py-Drive\
+    return Layout(root_dir=root_dir, kind=kind, names=names,
+                  data_name=name, drive_name=drive)
+
+
+def ensure_launcher_cfg(drive_dir: str, name: str) -> bool:
+    """Crea <drive_dir>\\<name> (py-Launch.cfg o X-Launcher.cfg) se manca.
+
+    Stesso contenuto di InitializeEnvironment; restituisce True se l'ha creato.
+    """
+    target = ntpath.join(drive_dir, name)
+    if os.path.isfile(target):
+        return False
+    os.makedirs(drive_dir, exist_ok=True)
+    with open(target, 'w', encoding='utf-8', newline='') as f:
+        f.write(''.join(line + '\r\n' for line in LAUNCHER_CFG_LINES))
+    return True
+
+
+def initialize_environment(layout: Layout) -> list[str]:
+    """Globals.InitializeEnvironment: crea le cartelle e il cfg dei launcher.
+
+    Restituisce l'elenco degli errori (l'originale mostra un messaggio per
+    ogni cartella che non riesce a creare e prosegue).
+    Il cfg viene creato solo se nella cartella dei launcher non c'e' ne'
+    py-Launch.cfg, ne' py-Launcher.cfg, ne' X-Launcher.cfg; il nome dipende dalla cartella
+    (py-Drive\\ -> py-Launch.cfg, XDrive\\ -> X-Launcher.cfg).
+    """
+    errors: list[str] = []
+    for path in (layout.data_dir, layout.backup_dir, layout.bin_dir, layout.cache_dir,
+                 layout.documents_dir, layout.downloads_dir, layout.lib_dir,
+                 layout.user_dir, layout.lang_dir, layout.drive_dir):
+        try:
+            os.makedirs(path, exist_ok=True)
+        except OSError as exc:
+            errors.append(f"Unable to Create '{path}' folder : {exc}")
+    if not any(os.path.isfile(ntpath.join(layout.drive_dir, n)) for n in LAUNCHER_CFGS):
+        cfg_name = 'X-Launcher.cfg' if layout.drive_name.casefold() == 'xdrive' else 'py-Launch.cfg'
+        try:
+            with open(ntpath.join(layout.drive_dir, cfg_name), 'w', encoding='utf-8',
+                      newline='') as f:
+                f.write(''.join(line + '\r\n' for line in LAUNCHER_CFG_LINES))
+        except OSError as exc:
+            errors.append(str(exc))
+    return errors
+
+
+# ------------------------------------------------------------------------------
+# Globals.RelativeToAbsolute / AbsoluteToRelative / AbsoluteToMetaRelative
+# ------------------------------------------------------------------------------
+
+def relative_to_absolute(file_name: str, current_dir: str) -> str:
+    """Globals.RelativeToAbsolute.
+
+    Percorsi relativi alla cartella dell'exe; "$Drive\\..." = radice del disco;
+    "$ASuite" = cartella dell'exe; "$nome" (es. "$cmd.exe") = nome senza "$",
+    da cercare nel PATH. Gli URL restano invariati. Come l'originale, solleva
+    ValueError per i caratteri non validi in un percorso.
+    """
+    s = '' + (file_name or '')
+    if not s or is_valid_uri(file_name):
+        return s
+    try:
+        if s[0:6].upper() == '$DRIVE' and len(s) >= 6:
+            s = net_get_path_root(current_dir)
+            if len(file_name) < 7:
+                raise IndexError        # Substring(7) fuori dai limiti
+            s = net_path_combine(s, file_name[7:])
+        if len(file_name) < 6:
+            raise IndexError            # Substring(0, 6) fuori dai limiti
+        s = s.replace('$ASuite', current_dir)
+    except IndexError:
+        # FEDELTA': nell'originale l'eccezione salta anche la sostituzione di
+        # $ASuite (irrilevante: "$ASuite" e' lungo 7 caratteri).
+        pass
+    if not net_is_path_rooted(s):
+        if not s.startswith('$'):
+            return net_get_full_path(current_dir + '\\' + s)
+        return s[1:]
+    return net_get_full_path(s)
+
+
+def absolute_to_relative(file_name: str, current_dir: str) -> str:
+    """Globals.AbsoluteToRelative."""
+    s = file_name
+    try:
+        cur = (current_dir + '\\').replace('\\\\', '\\')
+        if s.upper() == current_dir.upper():
+            s = '$ASuite'
+        elif s.casefold().startswith(cur.casefold()):
+            s = s[len(cur):]
+        else:
+            root = net_get_path_root(cur)
+            if s.casefold().startswith(root.casefold()):
+                s = '$Drive\\' + s[len(root):]
+    except (ValueError, AttributeError):
+        pass
+    return s
+
+
+def absolute_to_meta_relative(file_name: str, current_dir: str) -> str:
+    """Globals.AbsoluteToMetaRelative: come sopra ma con "$ASuite\\" esplicito."""
+    s = file_name
+    try:
+        cur = (current_dir + '\\').replace('\\\\', '\\')
+        if file_name[1:2] != ':':
+            raise ValueError('Without Drive')
+        if s.upper() == current_dir.upper():
+            s = '$ASuite'
+        elif s.casefold().startswith(cur.casefold()):
+            s = '$ASuite\\' + s[len(cur):]
+        else:
+            root = net_get_path_root(cur)
+            if s.casefold().startswith(root.casefold()):
+                s = '$Drive\\' + s[len(root):]
+    except ValueError:
+        pass
+    return s
+
+
+def is_in_dir(path: str, folder: str, current_dir: str) -> bool:
+    """Globals.IsWppPath: il percorso sta dentro la cartella indicata?"""
+    target = folder if folder.endswith('\\') else folder + '\\'
+    return relative_to_absolute(path, current_dir).casefold().startswith(target.casefold())
+
+
+def is_same_drive(path: str, current_dir: str) -> bool:
+    """Globals.IsWppDrivePath."""
+    return ':' not in absolute_to_relative(path, current_dir)
+
+
+# ------------------------------------------------------------------------------
+# Launcher py-* e X-*
+# ------------------------------------------------------------------------------
+
+def is_launcher_path(link_absolute: str) -> bool:
+    """Parte di MenuItem.IsXSoftware sul percorso.
+
+    L'originale controlla che il percorso contenga "\\xdrive\\x-"; qui valgono
+    entrambe le cartelle (py-Drive, XDrive) ed entrambi i prefissi (py-, X-).
+    """
+    low = link_absolute.lower()
+    return any(f'\\{d.lower()}\\{p.lower()}' in low
+               for d in DRIVE_DIRS for p in LAUNCHER_PREFIXES)
+
+
+def launcher_ini(exe_path: str) -> str:
+    """MenuItem.ConfigFileName per un launcher: stesso nome con estensione .ini."""
+    return net_change_extension(exe_path, '.ini')
+
+
+def find_launcher(drive_dir: str, name: str) -> str | None:
+    """Cerca py-<name>.exe, poi X-<name>.exe nella cartella dei launcher."""
+    for prefix in LAUNCHER_PREFIXES:
+        path = ntpath.join(drive_dir, prefix + name + '.exe')
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def launcher_base_name(file_name: str) -> str | None:
+    """Nome del programma senza prefisso: "py-Firefox.exe" -> "Firefox".
+
+    None se il file non e' un launcher py-* o X-*.
+    """
+    base = ntpath.basename(file_name)
+    stem = base.rsplit('.', 1)[0] if '.' in base else base
+    for prefix in LAUNCHER_PREFIXES:
+        if stem.lower().startswith(prefix.lower()) and len(stem) > len(prefix):
+            return stem[len(prefix):]
+    return None

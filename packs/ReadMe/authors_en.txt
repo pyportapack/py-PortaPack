@@ -1,0 +1,45 @@
+﻿---------------------------------------------------------------------
+py-PortaPack - Your portable software suite, powered by Python.
+Copyright (C) 2026 py-PortaPack contributors
+---------------------------------------------------------------------
+
+https://pyportapack.github.io/
+https://github.com/pyportapack
+https://sourceforge.net/projects/py-portapack/
+License: GNU General Public License v3 or later (license_en.txt)
+
+
+=======
+Authors
+=======
+
+
+-----
+Index
+-----
+1. py-PortaPack
+2. Authors of the original project
+3. Translators
+
+
+
+1. py-PortaPack
+---------------
+py-PortaPack contributors (https://github.com/pyportapack)
+Code written with the help of an AI (Claude).
+
+
+
+2. Authors of the original project
+----------------------------------
+py-PortaPack Menu reproduces winPenPack Net Menu 2.9.71:
+Roberto Bragaglia (LordJim60), developer of winPenPack Net Menu
+Danilo Leggieri (Danix), founder of winPenPack
+winPenPack Development Team (http://www.winpenpack.com/)
+
+
+
+3. Translators
+--------------
+Nelson Martell (winPenPack Net Menu 2.x - Spanish)
+Åke Engelbrektson (winPenPack Net Menu 2.x - Swedish)

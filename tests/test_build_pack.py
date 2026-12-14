@@ -1,0 +1,264 @@
+# -*- coding: utf-8 -*-
+# Parte di py-PortaPack (GPL v3 o successiva): test di packs/build_pack.py.
+import os
+import sys
+import tempfile
+import unittest
+import zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'packs'))
+
+import build_pack as bp  # noqa: E402
+from py_portapack.model.menu import MenuItem, MenuNode  # noqa: E402
+from py_portapack.model.menu_xml import load_menu  # noqa: E402
+
+
+def make_package(folder, name, version='1.0', rev=1, launcher=False, extra=None):
+    """Zip come quelli di build_custom di py-Launch."""
+    app = name[3:]
+    suffix = '_launcher' if launcher else ''
+    path = os.path.join(folder, f'{name}_{version}_win64_rev{rev}{suffix}.zip')
+    with zipfile.ZipFile(path, 'w') as zf:
+        zf.writestr(f'{name}.exe', b'MZ')
+        zf.writestr(f'{name}.ini', '[Setup]\r\nAppName=' + app + '\r\n')
+        zf.writestr(f'User/{app}/', b'')
+        zf.writestr(f'Bin/{app}/{app.lower()}.exe', b'MZ')
+        zf.writestr('ReadMe/release.txt', 'note')
+        for entry in extra or ():
+            zf.writestr(entry, b'')
+    return path
+
+
+def write_ini(folder, text):
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, 'pack.ini')
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(text)
+    return path
+
+
+class TestPackIni(unittest.TestCase):
+    def test_repository_packs(self):
+        packs = {p.name: p for p in bp.list_packs()}
+        self.assertEqual(sorted(packs), ['Essentials', 'Giga', 'Menu', 'Standard'])
+        self.assertEqual(packs['Menu'].software, [])
+        self.assertEqual(packs['Menu'].portable, [])
+        self.assertTrue(packs['Standard'].software)
+        self.assertIn('Notepad++', [n for n, _, _ in packs['Essentials'].portable])
+        # Giga e' predisposto: per ora gli stessi programmi di Standard.
+        self.assertEqual(packs['Giga'].software, packs['Standard'].software)
+        self.assertEqual(packs['Giga'].portable, packs['Standard'].portable)
+        self.assertEqual(packs['Menu'].base_name, f'py-PortaPack_Menu_{bp.VERSION}_win64')
+        self.assertEqual(packs['Menu'].file_name(onedir=True),
+                         f'py-PortaPack_Menu_{bp.VERSION}_onedir_win64')
+
+    def test_defaults_and_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ini = write_ini(os.path.join(tmp, 'Prova'),
+                            '[Pack]\nVersion=2.0\n[Software]\npy-VideoLAN=Multimedia\npy-Zen=\n')
+            pack = bp.find_pack(ini)
+            self.assertEqual(pack.name, 'Prova')
+            self.assertEqual(pack.version, '2.0')
+            self.assertEqual(pack.software, [('py-VideoLAN', 'Multimedia'), ('py-Zen', '')])
+
+    def test_rejects_non_py_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ini = write_ini(tmp, '[Software]\nX-VideoLAN=Multimedia\n')
+            with self.assertRaises(bp.PackError):
+                bp.Pack(ini)
+
+    def test_missing_pack(self):
+        with self.assertRaises(bp.PackError):
+            bp.find_pack('NonEsiste')
+
+
+class TestFindPackage(unittest.TestCase):
+    def test_newest_and_subfolder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sub = os.path.join(tmp, 'py-Zen')
+            os.makedirs(sub)
+            old = make_package(tmp, 'py-Zen', '1.0', 1)
+            new = make_package(sub, 'py-Zen', '1.1', 2)
+            os.utime(old, (1, 1))
+            with open(os.path.join(sub, 'py-Zen_launcher_1.3.1_rev2.source.zip'), 'wb'):
+                pass
+            self.assertEqual(bp.find_package(tmp, 'py-Zen'), new)
+            self.assertIsNone(bp.find_package(tmp, 'py-Chrome'))
+
+    def test_win32(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'py-Cafe_4.0_win32_rev5.zip')
+            with open(path, 'wb'):
+                pass
+            self.assertEqual(bp.find_package(tmp, 'py-Cafe'), path)
+
+    def test_name_prefix_is_exact(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            make_package(tmp, 'py-KeePass-1')
+            self.assertIsNone(bp.find_package(tmp, 'py-KeePass'))
+
+
+class TestBuild(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.pkgs = os.path.join(self.tmp.name, 'pkgs')
+        self.out = os.path.join(self.tmp.name, 'out')
+        os.makedirs(self.pkgs)
+        self.logs = []
+
+    def pack(self, software):
+        lines = ''.join(f'{n}={c}\n' for n, c in software)
+        ini = write_ini(os.path.join(self.tmp.name, 'Prova'),
+                        f'[Pack]\nVersion=9\n[Software]\n{lines}')
+        return bp.Pack(ini)
+
+    def build(self, pack, **kw):
+        kw.setdefault('make_zip', False)
+        return bp.build(pack, self.out, self.pkgs, log=self.logs.append, **kw)
+
+    def test_structure_only(self):
+        target = self.build(self.pack([]))
+        data = os.path.join(target, 'py-PortaPack')
+        for sub in ('Bin', 'Documents', 'Downloads', 'Lib', 'py-Drive',
+                    os.path.join('User', 'py-portapack_launcher')):
+            self.assertTrue(os.path.isdir(os.path.join(data, sub)), sub)
+        with open(os.path.join(data, 'py-Drive', 'py-Launch.cfg'), 'rb') as f:
+            self.assertTrue(f.read().startswith(b'[Setup]\r\n'))
+        # Senza programmi niente menu: lo crea il menu al primo avvio.
+        self.assertFalse(os.path.exists(os.path.join(
+            data, 'User', 'py-portapack_launcher', 'py-portapack.xml')))
+        self.assertTrue(any('py-PortaPack.exe' in m for m in self.logs))
+
+    def test_packages_and_menu(self):
+        make_package(self.pkgs, 'py-VideoLAN')
+        make_package(self.pkgs, 'py-Firefox', launcher=True)
+        make_package(self.pkgs, 'py-Zen')
+        exe = os.path.join(self.tmp.name, 'py-PortaPack.exe')
+        with open(exe, 'wb') as f:
+            f.write(b'MZ')
+        target = self.build(self.pack([('py-VideoLAN', 'Multimedia'), ('py-Firefox', 'Internet'),
+                                       ('py-Zen', 'internet')]), menu_exe=exe)
+        data = os.path.join(target, 'py-PortaPack')
+        self.assertTrue(os.path.isfile(os.path.join(target, 'py-PortaPack.exe')))
+        self.assertTrue(os.path.isfile(os.path.join(data, 'py-Drive', 'py-VideoLAN.exe')))
+        self.assertTrue(os.path.isfile(os.path.join(data, 'py-Drive', 'py-VideoLAN.ini')))
+        self.assertTrue(os.path.isfile(os.path.join(data, 'Bin', 'VideoLAN', 'videolan.exe')))
+        self.assertTrue(os.path.isdir(os.path.join(data, 'User', 'Firefox')))
+        self.assertTrue(os.path.isfile(os.path.join(data, 'ReadMe', 'py-Zen', 'release.txt')))
+        doc = load_menu(os.path.join(data, 'User', 'py-portapack_launcher', 'py-portapack.xml'))
+        cats = doc.root.children
+        self.assertEqual([c.text for c in cats], ['Multimedia', 'Internet'])
+        self.assertEqual([i.text for i in cats[1].children], ['py-Firefox', 'py-Zen'])
+        self.assertEqual(cats[0].children[0].link, 'py-PortaPack\\py-Drive\\py-VideoLAN.exe')
+
+    def test_portable(self):
+        folder = os.path.join(self.pkgs, 'portable', 'KeePassXC')
+        os.makedirs(folder)
+        with zipfile.ZipFile(os.path.join(folder, 'KeePassXC-2.7.12-Win64.zip'), 'w') as zf:
+            zf.writestr('KeePassXC-2.7.12-Win64/KeePassXC.exe', b'MZ')
+            zf.writestr('KeePassXC-2.7.12-Win64/.portable', b'')
+        folder = os.path.join(self.pkgs, 'portable', 'SumatraPDF')
+        os.makedirs(folder)
+        with open(os.path.join(folder, 'SumatraPDF-3.6.1-64.exe'), 'wb') as f:
+            f.write(b'MZ')
+        ini = write_ini(os.path.join(self.tmp.name, 'Prova'),
+                        '[Pack]\nVersion=9\n[Portable]\nKeePassXC=Sicurezza|KeePassXC.exe\n'
+                        'SumatraPDF=Ufficio|SumatraPDF*.exe\n')
+        pack = bp.Pack(ini)
+        self.assertEqual(pack.portable[0], ('KeePassXC', 'Sicurezza', 'KeePassXC.exe'))
+        data = os.path.join(self.build(pack), 'py-PortaPack')
+        self.assertTrue(os.path.isfile(os.path.join(data, 'Bin', 'KeePassXC', '.portable')))
+        self.assertFalse(os.path.exists(os.path.join(data, 'py-Drive', 'KeePassXC.exe')))
+        doc = load_menu(os.path.join(data, 'User', 'py-portapack_launcher', 'py-portapack.xml'))
+        items = {c.text: c.children[0] for c in doc.root.children}
+        self.assertEqual(items['Sicurezza'].text, 'KeePassXC')
+        self.assertEqual(items['Ufficio'].link, 'py-PortaPack\\Bin\\SumatraPDF\\SumatraPDF-3.6.1-64.exe')
+
+    def test_portable_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(bp.PackError):
+                bp.Pack(write_ini(tmp, '[Portable]\nSumatraPDF=Ufficio\n'))
+        ini = write_ini(os.path.join(self.tmp.name, 'Prova'),
+                        '[Portable]\nSumatraPDF=Ufficio|SumatraPDF.exe\n')
+        with self.assertRaises(bp.PackError):
+            self.build(bp.Pack(ini))
+        self.build(bp.Pack(ini), skip_missing=True)
+
+    def test_onedir_runtime_copied(self):
+        build = os.path.join(self.tmp.name, 'onedir')
+        os.makedirs(os.path.join(build, 'py-PortaPack-runtime', 'lang'))
+        exe = os.path.join(build, 'py-PortaPack.exe')
+        with open(exe, 'wb') as f:
+            f.write(b'MZ')
+        target = self.build(self.pack([]), menu_exe=exe)
+        self.assertTrue(os.path.isdir(os.path.join(target, 'py-PortaPack-runtime', 'lang')))
+        self.assertEqual(os.path.basename(target), 'py-PortaPack_Prova_9_onedir_win64')
+
+    def test_readme_next_to_menu(self):
+        src = os.path.join(self.tmp.name, 'readme')
+        os.makedirs(src)
+        with open(os.path.join(src, 'py-PortaPack_menu_it.txt'), 'wb') as f:
+            f.write(b'Versione: %VERSION%\r\n')
+        with open(os.path.join(src, 'license_en.txt'), 'wb') as f:
+            f.write(b'GPL %VERSION%')
+        target = os.path.join(self.tmp.name, 'pack')
+        os.makedirs(target)
+        bp.copy_readme(self.pack([]), target, src)
+        with open(os.path.join(target, 'ReadMe', 'py-PortaPack_menu_it.txt'), 'rb') as f:
+            self.assertEqual(f.read(), b'Versione: 9\r\n')
+
+    def test_repository_readme(self):
+        target = self.build(self.pack([]))
+        names = os.listdir(os.path.join(target, 'ReadMe'))
+        for lang in ('it', 'en'):
+            for stem in ('authors', 'credits', 'license', 'py-PortaPack_info', 'py-PortaPack_menu'):
+                self.assertIn(f'{stem}_{lang}.txt', names)
+        self.assertIn('py-PortaPack_home.html', names)
+        with open(os.path.join(target, 'ReadMe', 'py-PortaPack_menu_en.txt'), encoding='utf-8-sig') as f:
+            text = f.read()
+        self.assertIn('Version: 9', text)
+        self.assertNotIn('%VERSION%', text)
+
+    def test_missing_package(self):
+        pack = self.pack([('py-VideoLAN', 'Multimedia'), ('py-Chrome', 'Internet')])
+        make_package(self.pkgs, 'py-VideoLAN')
+        with self.assertRaises(bp.PackError):
+            self.build(pack)
+        target = self.build(pack, skip_missing=True)
+        self.assertFalse(os.path.exists(os.path.join(target, 'py-PortaPack', 'py-Drive',
+                                                     'py-Chrome.exe')))
+        self.assertTrue(any('py-Chrome' in m for m in self.logs))
+
+    def test_rejects_unsafe_or_unknown_entries(self):
+        for bad in ('../evil.txt', 'Altro/file.txt'):
+            with self.subTest(bad=bad):
+                for f in os.listdir(self.pkgs):
+                    os.remove(os.path.join(self.pkgs, f))
+                make_package(self.pkgs, 'py-Zen', extra=[bad])
+                with self.assertRaises(bp.PackError):
+                    self.build(self.pack([('py-Zen', '')]))
+        self.assertFalse(os.path.exists(os.path.join(self.out, 'evil.txt')))
+
+    def test_zip(self):
+        make_package(self.pkgs, 'py-Zen')
+        zip_path = self.build(self.pack([('py-Zen', '')]), make_zip=True)
+        self.assertTrue(zip_path.endswith('py-PortaPack_Prova_9_win64.zip'))
+        with zipfile.ZipFile(zip_path) as zf:
+            names = zf.namelist()
+        base = 'py-PortaPack_Prova_9_win64/py-PortaPack/'
+        self.assertIn(base + 'py-Drive/py-Zen.exe', names)
+        self.assertIn(base + 'Downloads/', names)          # cartella vuota tenuta
+        self.assertTrue(all(n.startswith('py-PortaPack_Prova_9_win64/') for n in names))
+
+
+class TestBuildMenu(unittest.TestCase):
+    def test_top_level_entries(self):
+        root = bp.build_menu([('', 'Zen', 'a.exe'), ('Internet', 'Firefox', 'b.exe')])
+        self.assertIsInstance(root.children[0], MenuItem)
+        self.assertIsInstance(root.children[1], MenuNode)
+
+
+if __name__ == '__main__':
+    unittest.main()

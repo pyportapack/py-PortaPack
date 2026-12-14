@@ -1,0 +1,69 @@
+<start>
+  <files>
+    <file name="Program">
+      <path>winPenPack\Bin</path>
+    </file>
+    <file name="Hämtade filer">
+      <path>winPenPack\Downloads</path>
+    </file>
+    <file name="Dokument">
+      <path>winPenPack\Documents</path>
+    </file>
+    <Separator/>
+    <files name="winPenPack programmapp">
+      <file name="Root">
+        <path>./</path>
+      </file>
+      <file name="Säkerhetskopior">
+        <path>winPenPack\Backups</path>
+      </file>
+      <file name="Program">
+        <path>winPenPack\Bin</path>
+      </file>
+      <file name="Dokument">
+        <path>winPenPack\Documents</path>
+      </file>
+      <file name="Hämtade filer">
+        <path>winPenPack\Downloads</path>
+      </file>
+      <file name="Bibliotek">
+        <path>winPenPack\Lib</path>
+      </file>
+      <file name="Användare">
+        <path>winPenPack\User</path>
+      </file>
+      <file name="X-enhet">
+        <path>winPenPack\XDrive</path>
+      </file>
+    </files>
+    <file name="winPenPack personal">
+      <path>http://www.winpenpack.com/en/page.php?26</path>
+    </file>
+    <file name="Info och Licens">
+      <path>ReadMe</path>
+    </file>
+  </files>
+  <Option>
+    <StartUpShowPanel>1</StartUpShowPanel>
+    <ListFormLeft>58</ListFormLeft>
+    <ListFormTop>53</ListFormTop>
+    <ListFormWidth>250</ListFormWidth>
+    <ListFormHeight>521</ListFormHeight>
+    <StartOnWindowsStartup>0</StartOnWindowsStartup>
+    <ActiveAutorun>0</ActiveAutorun>
+    <AutorunInf>1</AutorunInf>
+    <HoldSize>0</HoldSize>
+    <MainOnTop>0</MainOnTop>
+    <HideSearch>0</HideSearch>
+    <HideStats>0</HideStats>
+    <ActiveMRU>1</ActiveMRU>
+    <ActiveSubMenuMRU>1</ActiveSubMenuMRU>
+    <MRUNumber>5</MRUNumber>
+    <ActiveBackup>1</ActiveBackup>
+    <BackupNumber>5</BackupNumber>
+    <ActiveHotKey>0</ActiveHotKey>
+    <ActionClickLeft>2</ActionClickLeft>
+    <ActiveTrayIcon>1</ActiveTrayIcon>
+    <TrayIconPath></TrayIconPath>
+  </Option>
+</start>

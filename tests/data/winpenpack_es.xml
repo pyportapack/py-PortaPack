@@ -1,0 +1,69 @@
+<start>
+  <files>
+    <file name="Software">
+      <path>winPenPack\Bin</path>
+    </file>
+    <file name="Download">
+      <path>winPenPack\Downloads</path>
+    </file>
+    <file name="Documentos">
+      <path>winPenPack\Documents</path>
+    </file>
+    <Separator/>
+    <files name="Carpetas de winPenPack">
+      <file name="Root">
+        <path>./</path>
+      </file>
+      <file name="Backups">
+        <path>winPenPack\Backups</path>
+      </file>
+      <file name="Bin">
+        <path>winPenPack\Bin</path>
+      </file>
+      <file name="Documents">
+        <path>winPenPack\Documents</path>
+      </file>
+      <file name="Downloads">
+        <path>winPenPack\Downloads</path>
+      </file>
+      <file name="Lib">
+        <path>winPenPack\Lib</path>
+      </file>
+      <file name="User">
+        <path>winPenPack\User</path>
+      </file>
+      <file name="XDrive">
+        <path>winPenPack\XDrive</path>
+      </file>
+    </files>
+    <file name="winPenPack personal">
+      <path>http://www.winpenpack.com/main/page.php?26</path>
+    </file>
+    <file name="Informaciones y Licencia">
+      <path>ReadMe</path>
+    </file>
+  </files>
+  <Option>
+    <StartUpShowPanel>1</StartUpShowPanel>
+    <ListFormLeft>58</ListFormLeft>
+    <ListFormTop>53</ListFormTop>
+    <ListFormWidth>250</ListFormWidth>
+    <ListFormHeight>521</ListFormHeight>
+    <StartOnWindowsStartup>0</StartOnWindowsStartup>
+    <ActiveAutorun>0</ActiveAutorun>
+    <AutorunInf>1</AutorunInf>
+    <HoldSize>0</HoldSize>
+    <MainOnTop>0</MainOnTop>
+    <HideSearch>0</HideSearch>
+    <HideStats>0</HideStats>
+    <ActiveMRU>1</ActiveMRU>
+    <ActiveSubMenuMRU>1</ActiveSubMenuMRU>
+    <MRUNumber>5</MRUNumber>
+    <ActiveBackup>1</ActiveBackup>
+    <BackupNumber>5</BackupNumber>
+    <ActiveHotKey>0</ActiveHotKey>
+    <ActionClickLeft>2</ActionClickLeft>
+    <ActiveTrayIcon>1</ActiveTrayIcon>
+    <TrayIconPath></TrayIconPath>
+  </Option>
+</start>

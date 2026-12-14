@@ -1,0 +1,53 @@
+﻿---------------------------------------------------------------------
+py-PortaPack - Your portable software suite, powered by Python.
+Copyright (C) 2026 py-PortaPack contributors
+---------------------------------------------------------------------
+
+https://pyportapack.github.io/
+https://github.com/pyportapack
+https://sourceforge.net/projects/py-portapack/
+License: GNU General Public License v3 or later (license_en.txt)
+
+
+=====================
+Credits and Thanks
+=====================
+
+
+-----
+Index
+-----
+1. The original idea
+2. Included components
+3. Icons
+4. Hosting
+
+
+
+1. The original idea
+--------------------
+Many thanks to the winPenPack project, which had the original idea of the menu
+and of the portable suite: Danilo Leggieri, Roberto Bragaglia, Gabriele
+Tittonel and the whole winPenPack Development Team (http://www.winpenpack.com/).
+"winPenPack" and "X-Launcher" are trademarks of their respective owners.
+
+
+
+2. Included components
+----------------------
+Python (Python Software Foundation License, https://www.python.org/)
+Qt and PySide6 (GNU LGPL v3, https://www.qt.io/ and https://doc.qt.io/qtforpython/)
+PyInstaller (GPL v2 with bootloader exception, https://pyinstaller.org/)
+
+
+
+3. Icons
+--------
+The py-PortaPack icon is inspired by the winPenPack and X-Launcher USB stick.
+
+
+
+4. Hosting
+----------
+GitHub (https://github.com/pyportapack)
+SourceForge (https://sourceforge.net/projects/py-portapack/)

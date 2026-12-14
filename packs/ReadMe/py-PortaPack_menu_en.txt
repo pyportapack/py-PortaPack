@@ -1,0 +1,101 @@
+﻿---------------------------------------------------------------------
+py-PortaPack - Your portable software suite, powered by Python.
+Copyright (C) 2026 py-PortaPack contributors
+---------------------------------------------------------------------
+
+https://pyportapack.github.io/
+https://github.com/pyportapack
+https://sourceforge.net/projects/py-portapack/
+License: GNU General Public License v3 or later (license_en.txt)
+
+
+=================================================================================
+py-PortaPack Menu
+License: GNU General Public License v3 or later
+Version: %VERSION%
+Languages: Italian, English, Spanish, Swedish
+Source code: https://github.com/pyportapack/py-PortaPack
+=================================================================================
+
+
+-----
+Index
+-----
+1. Requirements
+2. Quick start
+3. Changelog
+4. Translations
+5. License and copyright
+
+
+
+1. Requirements
+---------------
+64-bit Windows 10 or Windows 11. Nothing else to install: Python and Qt are
+already inside py-PortaPack.exe.
+
+
+
+2. Quick start
+--------------
+This .zip archive contains py-PortaPack Menu and the py-PortaPack folder
+structure, but no programs.
+
+To start the menu, run py-PortaPack.exe. The menu works from a USB stick or a
+hard disk alike. On first start it asks for the language and creates the menu.
+
+To install py-Software (or winPenPack X-Software) use the "Install Software..."
+menu option, which installs them into py-PortaPack automatically. Packages can
+be downloaded from:
+https://sourceforge.net/projects/py-portapack/files/py-Software/
+
+Programs that are already portable can be copied into "py-PortaPack\Bin" and
+added to the menu by dragging them onto the window (drag&drop).
+
+The menu also reads an existing "winPenPack" folder next to the exe and the X-
+launchers in "XDrive", like the winPenPack Net Menu.
+
+The same menu comes in two forms:
+- py-PortaPack_Menu_<version>_win64.zip: a single py-PortaPack.exe file
+  (recommended);
+- py-PortaPack_Menu_<version>_onedir_win64.zip: py-PortaPack.exe with the
+  py-PortaPack-runtime folder, which starts faster from slow USB sticks.
+
+
+
+3. Changelog
+------------
+
+------
+1.0a1
+------
+First test (alpha) release: do not use it on important data yet.
+
+[Add]
+Tree menu with tray icon, search, recent items (MRU), backups.
+Menu editing: categories, programs, folders, groups, separators, drag&drop,
+properties windows, icons extracted from executables.
+Installation of py-Software and X-Software.
+Options window with the 4 tabs of the original; start with Windows.
+Same files and formats as winPenPack Net Menu 2.9.71 (XML menu, INI, languages).
+
+[To do]
+HotKey, expert mode, automatic runs and virtual drives (subst) are already in
+the Options window, but for now they are only saved.
+File associations and protocols, software export and removal, statistics.
+
+
+
+4. Translations
+---------------
+Italian and English: winPenPack Net Menu texts, adapted to py-PortaPack.
+Spanish: Nelson Martell (winPenPack Net Menu 2.x); new texts still need a
+review by a native speaker.
+Swedish: Åke Engelbrektson (winPenPack Net Menu 2.x); new texts still need a
+review by a native speaker.
+
+
+
+5. License and copyright
+------------------------
+See license_en.txt, authors_en.txt and credits_en.txt
