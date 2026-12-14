@@ -54,6 +54,7 @@ set COMMON=--noconfirm --clean --windowed --noupx --name py-PortaPack ^
  --add-data "%CD%\py_portapack\lang;py_portapack\lang" ^
  --add-data "%CD%\py_portapack\resources;py_portapack\resources" ^
  --add-data "%CD%\py_portapack\templates;py_portapack\templates" ^
+ --add-data "%CD%\alternative-icons\*.ico;py_portapack\resources\FolderIcons" ^
  --exclude-module tkinter ^
  --workpath "%CD%\build" --specpath "%CD%\build"
 

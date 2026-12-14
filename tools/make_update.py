@@ -68,6 +68,7 @@ CATEGORIES = {
     'py-Supremo': ('Internet', 'Controllo remoto'),
     'py-Terminals': ('Internet', 'Controllo remoto'),
     'py-Thunderbird': ('Internet', 'E-mail client/E-mail monitor'),
+    'py-VSCodium': ('Sviluppo/Web', 'Editor testuali/esadecimali'),
     'py-VideoLAN': ('Multimedia', 'Lettori multimediali'),
     'py-WinDirStat': ('Sistema', 'Controllo spazio hard disk'),
     'py-WinMerge': ('Sviluppo/Web', 'Diff/Merge'),

@@ -8,7 +8,7 @@
 #  Parte di py-PortaPack, clone Python del winPenPack Net Menu 2.9.71.2372.
 #  Autore originale: Roberto Bragaglia (lordjim60). Copyright originale
 #  (c) 2005-2018 Danilo Leggieri and winPenPack Development Team.
-#  Clone Python (c) 2026 py-PortaPack contributors, modifiche dal dicembre 2026.
+#  Clone Python (c) 2026 Daniele Lolli (UncleDan) feat. Claude Code, modifiche dal dicembre 2026.
 #  Licenza GNU General Public License v3 o successiva (come l'originale):
 #  vedi il file LICENSE o https://www.gnu.org/licenses/.
 #
@@ -1205,7 +1205,7 @@ class MainWindow(QMainWindow):
         title.setFont(font)
         block(f'<i>{TAGLINE}</i>', 6)
         block(f'<a href="{HOME_URL}">{HOME_URL.rstrip("/").split("//")[-1]}</a>', 14, link=True)
-        block('© 2026 py-PortaPack contributors<br>GNU General Public License v3+', 26)
+        block('© 2026 Daniele Lolli (UncleDan) feat. Claude Code<br>GNU General Public License v3+', 26)
         # I crediti espliciti all'originale stanno nella documentazione e
         # nelle intestazioni dei sorgenti; qui solo il ringraziamento.
         block(self.lang.string('DES_ABOUT_THANKS', 'Thanks to those who had the original idea.'),

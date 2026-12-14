@@ -1,6 +1,6 @@
 ﻿---------------------------------------------------------------------
 py-PortaPack - Your portable software suite, powered by Python.
-Copyright (C) 2026 py-PortaPack contributors
+Copyright (C) 2026 Daniele Lolli (UncleDan) feat. Claude Code
 ---------------------------------------------------------------------
 
 https://pyportapack.github.io/
@@ -65,6 +65,16 @@ The same menu comes in two forms:
 
 3. Changelog
 ------------
+
+------
+1.0b2
+------
+[Add]
+New alternative icons yellow, magenta, cyan, gold, silver and bronze, normal
+and filled. All alternative icons are inside the exe: from the first start
+they are in User\py-portapack_launcher\FolderIcons, and deleted ones come
+back at the next start.
+
 
 ------
 1.0b1

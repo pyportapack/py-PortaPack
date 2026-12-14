@@ -8,7 +8,7 @@
 #  Parte di py-PortaPack, clone Python del winPenPack Net Menu 2.9.71.2372.
 #  Autore originale: Roberto Bragaglia (lordjim60). Copyright originale
 #  (c) 2005-2018 Danilo Leggieri and winPenPack Development Team.
-#  Clone Python (c) 2026 py-PortaPack contributors, modifiche dal dicembre 2026.
+#  Clone Python (c) 2026 Daniele Lolli (UncleDan) feat. Claude Code, modifiche dal dicembre 2026.
 #  Licenza GNU General Public License v3 o successiva (come l'originale):
 #  vedi il file LICENSE o https://www.gnu.org/licenses/.
 #
@@ -356,6 +356,33 @@ def initialize_environment(layout: Layout) -> list[str]:
                 f.write(''.join(line + '\r\n' for line in LAUNCHER_CFG_LINES))
         except OSError as exc:
             errors.append(str(exc))
+    return errors
+
+
+def install_folder_icons(layout: Layout, source_dir: str) -> list[str]:
+    """Copia in User\\<menu>\\FolderIcons le icone .ico di source_dir che mancano.
+
+    Aggiunta di py-PortaPack (dalla 1.0b2): le icone alternative (normali e
+    _pieno) sono dentro l'exe e si scrivono al primo avvio; quelle cancellate
+    tornano all'avvio successivo, quelle gia' presenti non si toccano.
+    Restituisce l'elenco degli errori, come initialize_environment.
+    """
+    errors: list[str] = []
+    try:
+        names = sorted(n for n in os.listdir(source_dir) if n.lower().endswith('.ico'))
+    except OSError:
+        return errors
+    target = layout.folder_icons_dir
+    for name in names:
+        dest = ntpath.join(target, name)
+        if os.path.isfile(dest):
+            continue
+        try:
+            os.makedirs(target, exist_ok=True)
+            with open(os.path.join(source_dir, name), 'rb') as src, open(dest, 'wb') as out:
+                out.write(src.read())
+        except OSError as exc:
+            errors.append(f"Unable to Create '{dest}' : {exc}")
     return errors
 
 

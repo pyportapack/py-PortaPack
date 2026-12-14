@@ -14,9 +14,9 @@ se il pack li prevede, i programmi presi dai pacchetti di
 | Pack | Contenuto | Stato |
 |---|---|---|
 | **Menu** | solo il menu e la struttura delle cartelle, senza programmi, come `wpp_menu_net_2.9.71.zip` (anche in versione `_onedir`) | pubblicato dalla 1.0a1 |
-| **Essentials** | 7-Zip, FileZilla, Thunderbird, LibreOffice, SumatraPDF e Notepad++ (portatile nativo) | pronto in locale |
-| **Standard** | i programmi di winPenPack 4.5.1 (stesso ordine e categorie), con KeePassXC al posto di KeePass-1, Notepad++ al posto di SciTE e in più SumatraPDF; Cafe e MagicMailMonitor restano solo come pacchetti | pronto in locale (pacchetti pubblicati tranne py-Gimp, che non funziona ancora) |
-| **Giga** | predisposto: per ora uguale a Standard, elenco da definire | da definire |
+| **Essentials** | 7-Zip, FileZilla, Thunderbird, LibreOffice, VSCodium, SumatraPDF e Notepad++ (portatile nativo) | pronto in locale |
+| **Standard** | i programmi di winPenPack 4.5.1 (stesso ordine e categorie), con KeePassXC al posto di KeePass-1, Notepad++ al posto di SciTE e in più VSCodium e SumatraPDF; Cafe e MagicMailMonitor restano solo come pacchetti | pronto in locale (pacchetti pubblicati tranne py-Gimp, che non funziona ancora) |
+| **Giga** | in fase di studio: per ora uguale a Standard, elenco da definire | in fase di studio |
 
 Ogni pack ha una cartella con il suo `pack.ini` (impostazioni di build, non
 distribuite), come i progetti di py-Software hanno `build.ini`:
@@ -107,9 +107,9 @@ pack lists them, the programs taken from the
 | Pack | Contents | Status |
 |---|---|---|
 | **Menu** | the menu and the folder layout only, no programs, like `wpp_menu_net_2.9.71.zip` (also as `_onedir`) | published since 1.0a1 |
-| **Essentials** | 7-Zip, FileZilla, Thunderbird, LibreOffice, SumatraPDF and Notepad++ (natively portable) | ready locally |
-| **Standard** | the winPenPack 4.5.1 programs (same order and categories), with KeePassXC instead of KeePass-1, Notepad++ instead of SciTE, plus SumatraPDF; Cafe and MagicMailMonitor stay available as packages only | ready locally (packages published except py-Gimp, which does not work yet) |
-| **Giga** | prepared: the same as Standard for now, list to be decided | to be decided |
+| **Essentials** | 7-Zip, FileZilla, Thunderbird, LibreOffice, VSCodium, SumatraPDF and Notepad++ (natively portable) | ready locally |
+| **Standard** | the winPenPack 4.5.1 programs (same order and categories), with KeePassXC instead of KeePass-1, Notepad++ instead of SciTE, plus VSCodium and SumatraPDF; Cafe and MagicMailMonitor stay available as packages only | ready locally (packages published except py-Gimp, which does not work yet) |
+| **Giga** | under study: the same as Standard for now, list to be decided | under study |
 
 Each pack has a folder with its `pack.ini` (build settings, not distributed),
 like the py-Software projects have `build.ini`. `[Pack]` holds `Name`,
