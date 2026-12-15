@@ -59,6 +59,7 @@ CATEGORIES = {
     'py-Gimp': ('Grafica', 'Editor di immagini'),
     'py-JPEGView': ('Grafica', 'Visualizzatori di immagini'),
     'py-KeePass-1': ('Sicurezza', 'Gestione password'),
+    'py-Kdenlive': ('Multimedia', 'Editor video'),
     'py-Lazarus': ('Sviluppo/Web', 'Ambienti di sviluppo'),
     'py-LibreOffice': ('Ufficio', 'Suite per ufficio'),
     'py-Lightscreen': ('Utility', 'Cattura screenshot/Attività desktop'),
