@@ -14,9 +14,9 @@ se il pack li prevede, i programmi presi dai pacchetti di
 | Pack | Contenuto | Stato |
 |---|---|---|
 | **Menu** | solo il menu e la struttura delle cartelle, senza programmi, come `wpp_menu_net_2.9.71.zip` (anche in versione `_onedir`) | pubblicato dalla 1.0a1 |
-| **Essentials** | 7-Zip, FileZilla, Thunderbird, LibreOffice, VSCodium, SumatraPDF e Notepad++ (portatile nativo) | pronto in locale |
+| **Essentials** | 7-Zip, WinSCP, PuTTY, Thunderbird, LibreOffice, VSCodium, SumatraPDF e Notepad++ (portatile nativo) | pronto in locale |
 | **Standard** | i programmi di winPenPack 4.5.1 (stesso ordine e categorie), con KeePassXC al posto di KeePass-1 e Notepad++ al posto di SciTE, con EjectUSB, Cafe e MagicMailMonitor | pronto in locale (py-Gimp 3.2.8 e py-Audacity 4.0.2 rifatti con py-Launch 1.4) |
-| **Giga** | in fase di studio: Standard più SumatraPDF, VSCodium e OBS Studio; poi Kdenlive | in fase di studio |
+| **Giga** | in fase di studio: Standard più SumatraPDF, VSCodium, OBS Studio e Kdenlive | in fase di studio |
 
 Ogni pack ha una cartella con il suo `pack.ini` (impostazioni di build, non
 distribuite), come i progetti di py-Software hanno `build.ini`:
@@ -107,9 +107,9 @@ pack lists them, the programs taken from the
 | Pack | Contents | Status |
 |---|---|---|
 | **Menu** | the menu and the folder layout only, no programs, like `wpp_menu_net_2.9.71.zip` (also as `_onedir`) | published since 1.0a1 |
-| **Essentials** | 7-Zip, FileZilla, Thunderbird, LibreOffice, VSCodium, SumatraPDF and Notepad++ (natively portable) | ready locally |
+| **Essentials** | 7-Zip, WinSCP, PuTTY, Thunderbird, LibreOffice, VSCodium, SumatraPDF and Notepad++ (natively portable) | ready locally |
 | **Standard** | the winPenPack 4.5.1 programs (same order and categories), with KeePassXC instead of KeePass-1 and Notepad++ instead of SciTE, with EjectUSB, Cafe and MagicMailMonitor | ready locally (py-Gimp 3.2.8 and py-Audacity 4.0.2 rebuilt with py-Launch 1.4) |
-| **Giga** | under study: Standard plus SumatraPDF, VSCodium and OBS Studio; later Kdenlive | under study |
+| **Giga** | under study: Standard plus SumatraPDF, VSCodium, OBS Studio and Kdenlive | under study |
 
 Each pack has a folder with its `pack.ini` (build settings, not distributed),
 like the py-Software projects have `build.ini`. `[Pack]` holds `Name`,
