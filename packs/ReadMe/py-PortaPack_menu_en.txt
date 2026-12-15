@@ -67,6 +67,14 @@ The same menu comes in two forms:
 ------------
 
 ------
+1.0
+------
+[Add]
+First stable release: same code as 1.0b3. Besides the Menu pack, the
+Essentials, Standard and Giga packs come out with the py-Software programs.
+
+
+------
 1.0b3
 ------
 [Fix]

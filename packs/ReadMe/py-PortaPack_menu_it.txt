@@ -68,6 +68,14 @@ Esistono due forme dello stesso menu:
 -------------
 
 ------
+1.0
+------
+[Add]
+Prima versione stabile: stesso codice della 1.0b3. Oltre al pack Menu escono
+i pack Essentials, Standard e Giga con i programmi di py-Software.
+
+
+------
 1.0b3
 ------
 [Fix]
