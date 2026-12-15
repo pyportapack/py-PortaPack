@@ -55,10 +55,10 @@ clone of the winPenPack menu (winPenPack Net Menu).*
 
 py-PortaPack Menu è il clone Python del menu di winPenPack: lo stesso menu ad
 albero, con icona nella tray, per cercare e avviare i programmi portatili. La
-**1.0b3** è la terza beta (la 1.0a1 era la prima prova): si scarica da
+**1.0** è la prima versione stabile, con i pack Essentials, Standard e Giga: si scarica da
 [SourceForge](https://sourceforge.net/projects/py-portapack/files/py-PortaPack/)
 o dalle [release di GitHub](https://github.com/pyportapack/py-PortaPack/releases)
-(`py-PortaPack_Menu_1.0b3_win64.zip`, oppure `_onedir_` se l'avvio dalla
+(`py-PortaPack_Menu_1.0_win64.zip`, oppure `_onedir_` se l'avvio dalla
 chiavetta è lento). Sito: https://pyportapack.github.io/
 
 | Fase | Contenuto | Stato |
@@ -135,13 +135,13 @@ feat. Claude Code.
 
 py-PortaPack Menu is the Python clone of the winPenPack menu: the same tree
 menu, with a tray icon, to search and start the portable programs.
-**1.0b3** is the third beta (1.0a1 was the first test release): the data
+**1.0** is the first stable release, with the Essentials, Standard and Giga packs: the data
 model (M1) is done, the main window (M2) has the tree, launching, tray, recent
 items, search, editing, properties, icons and the Options window, and global
 HotKeys, virtual drives (subst) and automatic runs now work. Download it from
 [SourceForge](https://sourceforge.net/projects/py-portapack/files/py-PortaPack/)
 or the [GitHub releases](https://github.com/pyportapack/py-PortaPack/releases)
-(`py-PortaPack_Menu_1.0b3_win64.zip`, or `_onedir_` if starting from the USB
+(`py-PortaPack_Menu_1.0_win64.zip`, or `_onedir_` if starting from the USB
 stick is slow). Site: https://pyportapack.github.io/
 
 In the meantime each program can be used on its own: download the package
