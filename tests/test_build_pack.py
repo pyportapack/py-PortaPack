@@ -378,6 +378,38 @@ class TestBuild(unittest.TestCase):
         self.assertEqual(bp.main(['Menu', '--split', '0', '--out', self.out]), 1)
 
 
+class TestProjectDir(unittest.TestCase):
+    """Cartella del progetto fuori dal repository (PYPORTAPACK_PROJECT)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.old = os.environ.get(bp.PROJECT_ENV)
+        self.addCleanup(self.restore)
+
+    def restore(self):
+        if self.old is None:
+            os.environ.pop(bp.PROJECT_ENV, None)
+        else:
+            os.environ[bp.PROJECT_ENV] = self.old
+
+    def test_project_defaults(self):
+        os.environ[bp.PROJECT_ENV] = self.tmp.name
+        os.makedirs(os.path.join(self.tmp.name, 'py-Software'))
+        self.assertEqual(bp.project_dir(), self.tmp.name)
+        self.assertEqual(bp.default_out_dir(), os.path.join(self.tmp.name, 'py-PortaPack'))
+        self.assertEqual(bp.default_packages_dir(), os.path.join(self.tmp.name, 'py-Software'))
+        self.assertEqual(bp.default_menu_exe(), os.path.join(
+            self.tmp.name, 'py-PortaPack', 'build', 'onefile', 'py-PortaPack.exe'))
+
+    def test_without_project(self):
+        os.environ[bp.PROJECT_ENV] = os.path.join(self.tmp.name, 'manca')
+        self.assertIsNone(bp.project_dir())
+        self.assertEqual(bp.default_out_dir(), os.path.join(bp.REPO, 'dist', 'packs'))
+        self.assertEqual(bp.default_menu_exe(),
+                         os.path.join(bp.REPO, 'dist', 'onefile', 'py-PortaPack.exe'))
+
+
 class TestBuildMenu(unittest.TestCase):
     def test_top_level_entries(self):
         root = bp.build_menu([('', 'Zen', 'a.exe'), ('Internet', 'Firefox', 'b.exe')])

@@ -186,11 +186,20 @@ def write(xml_text: str, out_dir: str) -> tuple[str, str]:
     return xml_path, zip_path
 
 
+def default_out_dir() -> str:
+    """py-PortaPack\\update\\ della cartella del progetto (PYPORTAPACK_PROJECT o
+    N:\\py-PortaPack Project), se esiste; altrimenti dist\\update del repository."""
+    project = os.environ.get('PYPORTAPACK_PROJECT') or r'N:\py-PortaPack Project'
+    if os.path.isdir(project):
+        return os.path.join(project, 'py-PortaPack', 'update')
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        'dist', 'update')
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog='make_update', description=__doc__.split('\n\n')[0])
     ap.add_argument('--rss', default=RSS_URL, help='feed RSS di SourceForge (URL o file)')
-    ap.add_argument('--out', default=os.path.join(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__))), 'dist', 'update'))
+    ap.add_argument('--out', default=default_out_dir())
     ap.add_argument('--lang', default='it', choices=sorted(TEXTS))
     args = ap.parse_args(argv)
     try:

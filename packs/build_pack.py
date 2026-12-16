@@ -32,7 +32,18 @@ pack.ini:
     ; (exe relativo a Bin\\<Nome>, anche con * se il nome ha la versione)
     SumatraPDF=Ufficio|SumatraPDF*.exe
 
-Il risultato, in dist\\packs\\ (o --out):
+Cartella del progetto: le build stanno fuori dal repository, in
+N:\\py-PortaPack Project (o nella cartella della variabile d'ambiente
+PYPORTAPACK_PROJECT), divise come su SourceForge:
+
+    py-Software\\py-<Nome>\\      i pacchetti dei launcher (--packages)
+    py-PortaPack\\build\\onefile\\  il menu di build.bat (--menu)
+    py-PortaPack\\              i pack (--out)
+
+Se quella cartella non c'e' valgono le dist\\ del repository e di py-Launch,
+come prima.
+
+Il risultato, nella cartella dei pack (o --out):
 
     py-PortaPack_<Nome>_<Version>_win64\\      la cartella del pack
         py-PortaPack.exe                       il menu (se c'e', vedi --menu)
@@ -49,9 +60,9 @@ diventa py-PortaPack_<Nome>_<Version>_onedir_win64.
 
 I pacchetti sono gli zip di build_custom di py-Launch
 (py-<Nome>_<versione>_win64|win32_rev<N>[_launcher].zip, senza i .source.zip):
-si cercano in --packages, predefinita dist\\py-Software accanto a py-Launch
-(..\\py-Launch o ..\\py-Launcher). Se ce n'e' piu' d'uno si prende il piu'
-recente.
+si cercano in --packages, predefinita py-Software\\ della cartella del
+progetto (senza progetto: dist\\py-Software accanto a py-Launch, ..\\py-Launch o
+..\\py-Launcher). Se ce n'e' piu' d'uno si prende il piu' recente.
 
 I programmi di [Portable] non hanno un launcher: il loro zip (o exe) ufficiale
 sta in <packages>\\portable\\<Nome>\\, viene estratto in Bin\\<Nome>\\ (senza la
@@ -62,11 +73,13 @@ Opzioni:
   --list           elenca i pack di packs\\ ed esce
   --packages DIR   cartella con i pacchetti (sottocartelle py-<Nome>\\ ammesse)
   --menu FILE      py-PortaPack.exe da mettere nel pack (predefinito
-                   dist\\onefile\\py-PortaPack.exe del repository, se esiste);
+                   py-PortaPack\\build\\onefile\\py-PortaPack.exe del progetto,
+                   senza progetto dist\\onefile del repository, se esiste);
                    con una build onedir si copia anche py-PortaPack-runtime\\
   --skip-missing   salta i pacchetti che non trova invece di fermarsi
   --no-zip         crea solo la cartella
-  --out DIR        cartella di uscita (predefinita dist\\packs del repository)
+  --out DIR        cartella di uscita (predefinita py-PortaPack\\ del progetto,
+                   senza progetto dist\\packs del repository)
   --split [MIB]    zip diviso in volumi di al massimo MIB MiB (predefiniti
                    475, sotto il limite di 476,8 MiB del caricamento web di
                    SourceForge), in <out>\\split\\: <nome>.z01, .z02, ...,
@@ -113,6 +126,9 @@ PORTABLE_DIR = 'portable'               # <packages>\\portable\\<Nome>\\
 # Note del pack (packs\\ReadMe\\), copiate in ReadMe\\ accanto al menu come
 # ReadMe\\ di wpp_menu_net_2.9.71.zip; %VERSION% diventa la versione del pack.
 PACK_README = os.path.join(PACKS, 'ReadMe')
+# Cartella del progetto, fuori dal repository (come SourceForge).
+PROJECT_ENV = 'PYPORTAPACK_PROJECT'
+PROJECT_DEFAULT = r'N:\py-PortaPack Project'
 SPLIT_DIR = 'split'                     # <out>\\split\\: i volumi di --split
 MIB = 1024 * 1024
 
@@ -210,7 +226,29 @@ def list_packs() -> list[Pack]:
 # Pacchetti dei launcher
 # ------------------------------------------------------------------------------
 
+def project_dir() -> str | None:
+    """Cartella del progetto (PYPORTAPACK_PROJECT o N:\\py-PortaPack Project),
+    se esiste."""
+    path = os.environ.get(PROJECT_ENV) or PROJECT_DEFAULT
+    return path if os.path.isdir(path) else None
+
+
+def default_out_dir() -> str:
+    project = project_dir()
+    return os.path.join(project, 'py-PortaPack') if project else os.path.join(REPO, 'dist', 'packs')
+
+
+def default_menu_exe() -> str:
+    project = project_dir()
+    if project:
+        return os.path.join(project, 'py-PortaPack', 'build', 'onefile', MENU_EXE)
+    return os.path.join(REPO, 'dist', 'onefile', MENU_EXE)
+
+
 def default_packages_dir() -> str | None:
+    project = project_dir()
+    if project and os.path.isdir(os.path.join(project, 'py-Software')):
+        return os.path.join(project, 'py-Software')
     parent = os.path.dirname(REPO)
     for launch in ('py-Launch', 'py-Launcher'):
         path = os.path.join(parent, launch, 'dist', 'py-Software')
@@ -516,7 +554,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument('--menu')
     ap.add_argument('--skip-missing', action='store_true')
     ap.add_argument('--no-zip', action='store_true')
-    ap.add_argument('--out', default=os.path.join(REPO, 'dist', 'packs'))
+    ap.add_argument('--out', default=None)
     ap.add_argument('--split', '-split', nargs='?', type=float, metavar='MIB',
                     const=zip_split.DEFAULT_VOLUME_SIZE / MIB)
     args = ap.parse_args(argv)
@@ -533,11 +571,11 @@ def main(argv: list[str] | None = None) -> int:
         pack = find_pack(args.pack)
         menu = args.menu
         if menu is None:
-            default = os.path.join(REPO, 'dist', 'onefile', MENU_EXE)
+            default = default_menu_exe()
             menu = default if os.path.isfile(default) else None
         elif not os.path.isfile(menu):
             raise PackError(f'{menu} non trovato')
-        result = build(pack, os.path.abspath(args.out),
+        result = build(pack, os.path.abspath(args.out or default_out_dir()),
                        args.packages or default_packages_dir(), menu,
                        args.skip_missing, not args.no_zip, split=split)
     except (PackError, OSError, configparser.Error, zipfile.BadZipFile,

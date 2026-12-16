@@ -53,24 +53,28 @@ solo la libreria standard):
 ```bat
 packs\build_pack.bat --list
 packs\build_pack.bat Menu
-packs\build_pack.bat Menu --menu dist\onedir\py-PortaPack.exe
-packs\build_pack.bat Standard --packages ..\py-Launch\dist\py-Software
+packs\build_pack.bat Menu --menu "N:\py-PortaPack Project\py-PortaPack\build\onedir\py-PortaPack.exe"
+packs\build_pack.bat Standard --packages D:\pacchetti
 packs\build_pack.bat Giga --split
 ```
 
 | Opzione | Significato |
 |---|---|
-| `--packages DIR` | cartella con i pacchetti di `build_custom` di py-Launch (`py-<Nome>_<versione>_win64|win32_rev<N>[_launcher].zip`, anche nelle sottocartelle `py-<Nome>\`); predefinita `dist\py-Software` di `..\py-Launch` (o `..\py-Launcher`). Se ce n'è più d'uno si prende il più recente |
-| `--menu FILE` | `py-PortaPack.exe` da mettere nel pack; predefinito `dist\onefile\py-PortaPack.exe` del repository (`build.bat`); con la build onedir si copia anche `py-PortaPack-runtime\`. Senza exe il pack esce senza menu, con un avviso |
+| `--packages DIR` | cartella con i pacchetti di `build_custom` di py-Launch (`py-<Nome>_<versione>_win64|win32_rev<N>[_launcher].zip`, anche nelle sottocartelle `py-<Nome>\`); predefinita `py-Software\` del progetto (senza progetto `dist\py-Software` di `..\py-Launch` o `..\py-Launcher`). Se ce n'è più d'uno si prende il più recente |
+| `--menu FILE` | `py-PortaPack.exe` da mettere nel pack; predefinito `py-PortaPack\build\onefile\py-PortaPack.exe` del progetto (`build.bat`; senza progetto `dist\onefile` del repository); con la build onedir si copia anche `py-PortaPack-runtime\`. Senza exe il pack esce senza menu, con un avviso |
 | `--skip-missing` | salta i pacchetti che non trova invece di fermarsi |
 | `--no-zip` | crea solo la cartella |
-| `--out DIR` | cartella di uscita, predefinita `dist\packs` |
+| `--out DIR` | cartella di uscita, predefinita `py-PortaPack\` del progetto (senza progetto `dist\packs`) |
 | `--split [MIB]` | zip diviso in volumi di al massimo `MIB` MiB (predefiniti 475, sotto il limite di 476,8 MiB del caricamento web di SourceForge) in `<out>\split\`: `<nome>.z01`, `.z02`, …, `<nome>.zip`. Se lo zip intero del pack c'è già in `<out>` lo verifica e, se è integro, lo divide senza ricostruire il pack; altrimenti costruisce il pack e lo comprime direttamente in volumi, senza lo zip intero. I volumi vengono riletti e controllati (CRC) alla fine |
 
 I volumi si aprono con 7-Zip, WinRAR o WinZip, tutti nella stessa cartella,
 aprendo il `.zip`; Esplora file di Windows non apre gli zip divisi.
 
-Risultato in `dist\packs\`: la cartella `py-PortaPack_<Nome>_<Version>_win64\`
+Il progetto è la cartella delle build fuori dal repository, `N:\py-PortaPack Project`
+(o quella della variabile d'ambiente `PYPORTAPACK_PROJECT`), divisa come su
+SourceForge; se non c'è valgono le `dist\` del repository e di py-Launch.
+
+Risultato nella cartella di uscita: la cartella `py-PortaPack_<Nome>_<Version>_win64\`
 e lo zip con lo stesso nome.
 
 ```
@@ -97,7 +101,7 @@ del pack in italiano e inglese (`py-PortaPack_menu_*`, `py-PortaPack_info_*`,
 dell'originale i file delle lingue e i modelli del menu non vengono copiati in
 `User\py-portapack_launcher\`: sono dentro l'exe, e una copia vecchia
 nasconderebbe i testi nuovi quando si aggiorna l'exe. Con la build onedir
-(`--menu dist\onedir\py-PortaPack.exe`) il nome diventa
+(`--menu` con `py-PortaPack\build\onedir\py-PortaPack.exe`) il nome diventa
 `py-PortaPack_<Nome>_<Version>_onedir_win64`.
 
 ---
@@ -131,17 +135,21 @@ standard library only):
 ```bat
 packs\build_pack.bat --list
 packs\build_pack.bat Menu
-packs\build_pack.bat Menu --menu dist\onedir\py-PortaPack.exe
-packs\build_pack.bat Standard --packages ..\py-Launch\dist\py-Software
+packs\build_pack.bat Menu --menu "N:\py-PortaPack Project\py-PortaPack\build\onedir\py-PortaPack.exe"
+packs\build_pack.bat Standard --packages D:\packages
+packs\build_pack.bat Giga --split
 ```
 
 Options: `--packages DIR` (the py-Launch `build_custom` zips; default
-`dist\py-Software` of `..\py-Launch`, the newest zip wins), `--menu FILE`
-(default `dist\onefile\py-PortaPack.exe` from `build.bat`; with the onedir
+`py-Software\` of the project folder, `N:\py-PortaPack Project` or the
+`PYPORTAPACK_PROJECT` environment variable, laid out like SourceForge; without
+it `dist\py-Software` of `..\py-Launch`; the newest zip wins), `--menu FILE`
+(default `py-PortaPack\build\onefile\py-PortaPack.exe` of the project, from
+`build.bat`, without it the repository `dist\onefile`; with the onedir
 build `py-PortaPack-runtime\` is copied too; without it the pack has no menu,
 with a warning; with the onedir build the name becomes
 `py-PortaPack_<Name>_<Version>_onedir_win64`), `--skip-missing`, `--no-zip`,
-`--out DIR` (default `dist\packs`), `--split [MIB]` (zip split into volumes
+`--out DIR` (default `py-PortaPack\` of the project, without it `dist\packs`), `--split [MIB]` (zip split into volumes
 of at most `MIB` MiB, default 475, below SourceForge's 476.8 MiB web upload
 limit, in `<out>\split\`: `<name>.z01`, `.z02`, …, `<name>.zip`; if the full
 pack zip is already in `<out>` it is tested and, if sound, split without

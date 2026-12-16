@@ -8,9 +8,11 @@ rem
 rem  Esempi (da Documents\GitHub\py-PortaPack):
 rem    packs\build_pack.bat --list            elenca i pack
 rem    packs\build_pack.bat Menu              solo il menu e la struttura
-rem    packs\build_pack.bat Standard --packages ..\py-Launch\dist\py-Software
+rem    packs\build_pack.bat Standard --packages D:\pacchetti
+rem    packs\build_pack.bat Giga --split     zip diviso in volumi da 475 MiB
 rem
-rem  Opzioni: --packages DIR, --menu FILE, --skip-missing, --no-zip, --out DIR
+rem  Opzioni: --packages DIR, --menu FILE, --skip-missing, --no-zip, --out DIR,
+rem           --split [MIB]
 rem           (dettagli: packs\README.md)
 rem
 rem  I percorsi relativi valgono rispetto alla cartella da cui si lancia il BAT.
