@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # Parte di py-PortaPack (GPL v3 o successiva): test di packs/build_pack.py.
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -10,6 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'packs'))
 
 import build_pack as bp  # noqa: E402
+import zip_split  # noqa: E402
 from py_portapack.model.menu import MenuItem, MenuNode, MenuSeparator  # noqa: E402
 from py_portapack.model.menu_xml import load_menu  # noqa: E402
 
@@ -306,6 +308,74 @@ class TestBuild(unittest.TestCase):
         self.assertIn(base + 'py-Drive/py-Zen.exe', names)
         self.assertIn(base + 'Downloads/', names)          # cartella vuota tenuta
         self.assertTrue(all(n.startswith('py-PortaPack_Prova_9_win64/') for n in names))
+
+    def big_package(self):
+        """py-Zen con un file incomprimibile, per avere piu' volumi."""
+        path = make_package(self.pkgs, 'py-Zen')
+        with zipfile.ZipFile(path, 'a') as zf:
+            zf.writestr('Bin/Zen/big.bin', os.urandom(300_000))
+            zf.writestr('Bin/Zen/àèì.txt', 'nome non ASCII')
+
+    def volumes(self):
+        folder = os.path.join(self.out, bp.SPLIT_DIR)
+        return sorted(os.listdir(folder))
+
+    def test_split_direct(self):
+        self.big_package()
+        last = self.build(self.pack([('py-Zen', '')]), split=100_000)
+        self.assertEqual(last, os.path.join(self.out, 'split', 'py-PortaPack_Prova_9_win64.zip'))
+        vols = self.volumes()
+        self.assertEqual(vols[-1], 'py-PortaPack_Prova_9_win64.zip')
+        self.assertEqual(vols[0], 'py-PortaPack_Prova_9_win64.z01')
+        self.assertGreaterEqual(len(vols), 4)
+        for v in vols:
+            self.assertLessEqual(os.path.getsize(os.path.join(self.out, 'split', v)), 100_000)
+        # Niente zip intero accanto alla cartella del pack.
+        self.assertFalse(os.path.exists(os.path.join(self.out, 'py-PortaPack_Prova_9_win64.zip')))
+        # Stesse voci dello zip normale.
+        normal = self.build(self.pack([('py-Zen', '')]), make_zip=True)
+        with zipfile.ZipFile(normal) as zf:
+            self.assertEqual(zip_split.verify_split(last), len(zf.infolist()))
+
+    def test_split_existing_zip(self):
+        self.big_package()
+        normal = self.build(self.pack([('py-Zen', '')]), make_zip=True)
+        shutil.rmtree(normal[:-4])          # la cartella non serve: si divide lo zip
+        last = self.build(self.pack([('py-Zen', '')]), split=100_000)
+        self.assertFalse(os.path.exists(normal[:-4]))
+        self.assertTrue(any('Verifica' in m for m in self.logs))
+        with zipfile.ZipFile(normal) as zf:
+            self.assertEqual(zip_split.verify_split(last), len(zf.infolist()))
+        # Una nuova divisione toglie i volumi in piu' della precedente.
+        before = len(self.volumes())
+        self.build(self.pack([('py-Zen', '')]), split=400_000)
+        self.assertLess(len(self.volumes()), before)
+
+    def test_split_corrupt_zip(self):
+        self.big_package()
+        normal = self.build(self.pack([('py-Zen', '')]), make_zip=True)
+        with open(normal, 'r+b') as f:
+            f.seek(os.path.getsize(normal) // 2)
+            f.write(b'\x00' * 64)
+        with self.assertRaises(bp.PackError):
+            self.build(self.pack([('py-Zen', '')]), split=100_000)
+
+    def test_split_verify_detects_damage(self):
+        self.big_package()
+        last = self.build(self.pack([('py-Zen', '')]), split=100_000)
+        first = os.path.join(self.out, 'split', 'py-PortaPack_Prova_9_win64.z02')
+        with open(first, 'r+b') as f:
+            f.seek(50_000)
+            f.write(b'\xff' * 32)
+        with self.assertRaises(zip_split.SplitError):
+            zip_split.verify_split(last)
+        os.remove(first)
+        with self.assertRaises(zip_split.SplitError):
+            zip_split.verify_split(last)
+
+    def test_split_cli_options(self):
+        self.assertEqual(bp.main(['Menu', '--split', '--no-zip', '--out', self.out]), 1)
+        self.assertEqual(bp.main(['Menu', '--split', '0', '--out', self.out]), 1)
 
 
 class TestBuildMenu(unittest.TestCase):

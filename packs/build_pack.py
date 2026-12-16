@@ -67,6 +67,14 @@ Opzioni:
   --skip-missing   salta i pacchetti che non trova invece di fermarsi
   --no-zip         crea solo la cartella
   --out DIR        cartella di uscita (predefinita dist\\packs del repository)
+  --split [MIB]    zip diviso in volumi di al massimo MIB MiB (predefiniti
+                   475, sotto il limite di 476,8 MiB del caricamento web di
+                   SourceForge), in <out>\\split\\: <nome>.z01, .z02, ...,
+                   <nome>.zip. Se lo zip intero del pack c'e' gia' in <out>
+                   lo verifica e, se e' integro, lo divide senza ricostruire
+                   il pack; se non c'e' costruisce il pack e lo comprime
+                   direttamente in volumi (senza lo zip intero). I volumi si
+                   aprono con 7-Zip, WinRAR o WinZip (non con Esplora file).
 """
 from __future__ import annotations
 
@@ -83,6 +91,9 @@ import zipfile
 PACKS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(PACKS)
 sys.path.insert(0, REPO)
+sys.path.insert(0, PACKS)
+
+import zip_split  # noqa: E402
 
 from py_portapack import VERSION  # noqa: E402
 from py_portapack.model.menu import MenuItem, MenuNode, MenuSeparator  # noqa: E402
@@ -102,6 +113,8 @@ PORTABLE_DIR = 'portable'               # <packages>\\portable\\<Nome>\\
 # Note del pack (packs\\ReadMe\\), copiate in ReadMe\\ accanto al menu come
 # ReadMe\\ di wpp_menu_net_2.9.71.zip; %VERSION% diventa la versione del pack.
 PACK_README = os.path.join(PACKS, 'ReadMe')
+SPLIT_DIR = 'split'                     # <out>\\split\\: i volumi di --split
+MIB = 1024 * 1024
 
 
 class PackError(Exception):
@@ -359,14 +372,33 @@ def add_suite_folders(root: MenuNode, layout, version: str) -> None:
 
 def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
           menu_exe: str | None = None, skip_missing: bool = False,
-          make_zip: bool = True, log=print) -> str:
-    """Crea il pack e restituisce la cartella (o lo zip, se make_zip)."""
+          make_zip: bool = True, log=print, split: int | None = None) -> str:
+    """Crea il pack e restituisce la cartella (o lo zip, se make_zip).
+
+    split: dimensione massima dei volumi in byte; restituisce l'ultimo
+    volume (<out>\\split\\<nome>.zip). Se <out>\\<nome>.zip esiste gia' lo
+    verifica e lo divide senza ricostruire il pack."""
     runtime = None
     if menu_exe:
         runtime = os.path.join(os.path.dirname(os.path.abspath(menu_exe)), MENU_RUNTIME)
         if not os.path.isdir(runtime):
             runtime = None
     target = os.path.join(out_dir, pack.file_name(onedir=runtime is not None))
+    if split:
+        split_base = os.path.join(out_dir, SPLIT_DIR, os.path.basename(target))
+        os.makedirs(os.path.dirname(split_base), exist_ok=True)
+        if os.path.isfile(target + '.zip'):
+            log(f'Verifica di {os.path.basename(target)}.zip')
+            try:
+                with zipfile.ZipFile(target + '.zip') as zf:
+                    bad = zf.testzip()
+            except zipfile.BadZipFile as exc:
+                raise PackError(f'{target}.zip non valido: {exc}') from exc
+            if bad:
+                raise PackError(f'{target}.zip: CRC errato su {bad}')
+            log('Zip integro: divisione in volumi')
+            volumes = zip_split.split_zip(target + '.zip', split_base, split)
+            return _check_volumes(volumes, log)
     if os.path.exists(target):
         shutil.rmtree(target)
     os.makedirs(target)
@@ -426,6 +458,10 @@ def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
     # Senza programmi il menu resta da creare: al primo avvio chiede la lingua
     # e copia il modello, come l'originale.
 
+    if split:
+        log('Compressione in volumi')
+        volumes = zip_split.write_split_zip(target, out_dir, split_base, split)
+        return _check_volumes(volumes, log)
     if not make_zip:
         return target
     zip_path = target + '.zip'
@@ -440,6 +476,18 @@ def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
             for f in sorted(files):
                 zf.write(os.path.join(folder, f), os.path.join(rel, f))
     return zip_path
+
+
+def _check_volumes(volumes: list[str], log=print) -> str:
+    """Rilegge i volumi appena scritti e li elenca; restituisce il .zip."""
+    try:
+        entries = zip_split.verify_split(volumes[-1])
+    except zip_split.SplitError as exc:
+        raise PackError(str(exc)) from exc
+    for path in volumes:
+        log(f'  {os.path.basename(path)}  {os.path.getsize(path)} byte')
+    log(f'{len(volumes)} volumi verificati, {entries} voci')
+    return volumes[-1]
 
 
 def copy_readme(pack: Pack, target: str, source: str = PACK_README) -> None:
@@ -469,8 +517,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument('--skip-missing', action='store_true')
     ap.add_argument('--no-zip', action='store_true')
     ap.add_argument('--out', default=os.path.join(REPO, 'dist', 'packs'))
+    ap.add_argument('--split', '-split', nargs='?', type=float, metavar='MIB',
+                    const=zip_split.DEFAULT_VOLUME_SIZE / MIB)
     args = ap.parse_args(argv)
     try:
+        if args.split is not None and args.no_zip:
+            raise PackError('--split e --no-zip insieme non hanno senso')
+        if args.split is not None and args.split <= 0:
+            raise PackError('--split: la dimensione deve essere positiva')
+        split = int(args.split * MIB) if args.split is not None else None
         if args.list or not args.pack:
             for p in list_packs():
                 print(f'{p.name:<10} {len(p.software):>3} programmi  {p.description}')
@@ -484,8 +539,9 @@ def main(argv: list[str] | None = None) -> int:
             raise PackError(f'{menu} non trovato')
         result = build(pack, os.path.abspath(args.out),
                        args.packages or default_packages_dir(), menu,
-                       args.skip_missing, not args.no_zip)
-    except (PackError, OSError, configparser.Error, zipfile.BadZipFile) as exc:
+                       args.skip_missing, not args.no_zip, split=split)
+    except (PackError, OSError, configparser.Error, zipfile.BadZipFile,
+            zip_split.SplitError) as exc:
         print(f'[ERRORE] {exc}', file=sys.stderr)
         return 1
     print(f'Creato {result}')

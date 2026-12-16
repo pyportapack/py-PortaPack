@@ -55,6 +55,7 @@ packs\build_pack.bat --list
 packs\build_pack.bat Menu
 packs\build_pack.bat Menu --menu dist\onedir\py-PortaPack.exe
 packs\build_pack.bat Standard --packages ..\py-Launch\dist\py-Software
+packs\build_pack.bat Giga --split
 ```
 
 | Opzione | Significato |
@@ -64,6 +65,10 @@ packs\build_pack.bat Standard --packages ..\py-Launch\dist\py-Software
 | `--skip-missing` | salta i pacchetti che non trova invece di fermarsi |
 | `--no-zip` | crea solo la cartella |
 | `--out DIR` | cartella di uscita, predefinita `dist\packs` |
+| `--split [MIB]` | zip diviso in volumi di al massimo `MIB` MiB (predefiniti 475, sotto il limite di 476,8 MiB del caricamento web di SourceForge) in `<out>\split\`: `<nome>.z01`, `.z02`, …, `<nome>.zip`. Se lo zip intero del pack c'è già in `<out>` lo verifica e, se è integro, lo divide senza ricostruire il pack; altrimenti costruisce il pack e lo comprime direttamente in volumi, senza lo zip intero. I volumi vengono riletti e controllati (CRC) alla fine |
+
+I volumi si aprono con 7-Zip, WinRAR o WinZip, tutti nella stessa cartella,
+aprendo il `.zip`; Esplora file di Windows non apre gli zip divisi.
 
 Risultato in `dist\packs\`: la cartella `py-PortaPack_<Nome>_<Version>_win64\`
 e lo zip con lo stesso nome.
@@ -136,7 +141,13 @@ Options: `--packages DIR` (the py-Launch `build_custom` zips; default
 build `py-PortaPack-runtime\` is copied too; without it the pack has no menu,
 with a warning; with the onedir build the name becomes
 `py-PortaPack_<Name>_<Version>_onedir_win64`), `--skip-missing`, `--no-zip`,
-`--out DIR` (default `dist\packs`). The result is the
+`--out DIR` (default `dist\packs`), `--split [MIB]` (zip split into volumes
+of at most `MIB` MiB, default 475, below SourceForge's 476.8 MiB web upload
+limit, in `<out>\split\`: `<name>.z01`, `.z02`, …, `<name>.zip`; if the full
+pack zip is already in `<out>` it is tested and, if sound, split without
+rebuilding the pack, otherwise the pack is built and compressed straight into
+volumes; open them with 7-Zip, WinRAR or WinZip, not with File Explorer).
+The result is the
 `py-PortaPack_<Name>_<Version>_win64\` folder and zip, with the Italian and
 English pack notes from `packs\ReadMe\` in `ReadMe\` next to the menu, as in
 `wpp_menu_net_2.9.71.zip`: launchers go to `py-PortaPack\py-Drive\`, the `Bin`, `User` and
