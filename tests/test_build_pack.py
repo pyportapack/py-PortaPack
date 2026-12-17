@@ -178,8 +178,10 @@ class TestBuild(unittest.TestCase):
                          ['Documenti', 'Download', 'Cartelle di py-PortaPack', 'py-PortaPack v9'])
         self.assertEqual(rest[1].link, 'py-PortaPack\\Documents')
         self.assertTrue(rest[1].is_not_on_mru)
-        self.assertEqual(rest[2].icon_source_path,
-                         'py-PortaPack\\User\\py-portapack_launcher\\FolderIcons\\rosso_D.ico')
+        icons = 'py-PortaPack\\User\\py-portapack_launcher\\FolderIcons\\'
+        self.assertEqual([c.icon_source_path for c in rest[1:]],
+                         [icons + 'verde_O.ico', icons + 'blu_S.ico',
+                          icons + 'arancio_B.ico', icons + 'rosso_D.ico'])
         self.assertEqual([(i.text, i.link) for i in rest[3].children][:2],
                          [('Root', '$ASuite'), ('Backups', 'py-PortaPack\\Backups')])
         self.assertEqual(rest[3].children[-1].link, 'py-PortaPack\\py-Drive')

@@ -373,13 +373,24 @@ SUITE_LINKS = (
     ('Scarica altri programmi', 'https://sourceforge.net/projects/py-portapack/files/py-Software/'),
     ('Segnala bug', 'https://github.com/pyportapack/py-PortaPack/issues'),
 )
-DOWNLOAD_ICON = 'rosso_D.ico'           # in wPP l'icona 23.ico di FolderIcons
+# Icone delle 4 voci dopo il separatore, dal codice colori dei progetti (17/12/2026);
+# in wPP solo Download aveva un'icona, la 23.ico di FolderIcons.
+SUITE_FOLDER_ICONS = {
+    'documents': 'verde_O.ico',
+    'downloads': 'blu_S.ico',
+    'folders': 'arancio_B.ico',
+    'links': 'rosso_D.ico',
+}
 
 
 def add_suite_folders(root: MenuNode, layout, version: str) -> None:
     """Dopo i programmi, come in wpp_4.5.1 (winpenpack_it.xml): separatore,
     Documenti, Download, "Cartelle di py-PortaPack" e "py-PortaPack v<versione>"."""
     data = layout.data_name
+
+    def icon(key: str) -> str:
+        return ntpath.join(data, 'User', layout.names.launcher_dir, 'FolderIcons',
+                           SUITE_FOLDER_ICONS[key])
 
     def item(text: str, link: str, no_mru: bool = False) -> MenuItem:
         it = MenuItem(text)
@@ -388,17 +399,20 @@ def add_suite_folders(root: MenuNode, layout, version: str) -> None:
         return it
 
     root.add(MenuSeparator())
-    root.add(item('Documenti', ntpath.join(data, 'Documents'), True))
+    documents = item('Documenti', ntpath.join(data, 'Documents'), True)
+    documents.icon_source_path = icon('documents')
+    root.add(documents)
     download = item('Download', ntpath.join(data, 'Downloads'), True)
-    download.icon_source_path = ntpath.join(
-        data, 'User', layout.names.launcher_dir, 'FolderIcons', DOWNLOAD_ICON)
+    download.icon_source_path = icon('downloads')
     root.add(download)
     folders = MenuNode(f'Cartelle di {data}')
+    folders.icon_source_path = icon('folders')
     folders.add(item('Root', '$ASuite'))
     for name in ('Backups', 'Bin', 'Documents', 'Downloads', 'Lib', 'User', layout.drive_name):
         folders.add(item(name, ntpath.join(data, name)))
     root.add(folders)
     links = MenuNode(f'{data} v{version}')
+    links.icon_source_path = icon('links')
     for text, url in SUITE_LINKS:
         links.add(item(text, url))
     root.add(links)
