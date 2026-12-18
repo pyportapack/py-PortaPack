@@ -322,8 +322,9 @@ class Options:
 
     @property
     def action_click_left(self) -> int:
-        """ActionClickLeft: 0 nessuna azione, 1 mostra la finestra, 2 mostra il menu."""
-        return self.ini.key_int(SECTION_SETTINGS, 'ActionClickLeft', 0)
+        """ActionClickLeft: 0 nessuna azione, 1 mostra la finestra, 2 mostra il menu.
+        Predefinito 2 dalla 2.0b1 (nell'originale 0): il clic sinistro apre il menu."""
+        return self.ini.key_int(SECTION_SETTINGS, 'ActionClickLeft', ACTION_CLICK_SHOW_MENU)
 
     @action_click_left.setter
     def action_click_left(self, value: int):

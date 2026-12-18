@@ -109,7 +109,7 @@ class TestOptions(TempIni):
         self.assertFalse(o.expert_mode)
         self.assertTrue(o.auto_web_check)
         self.assertTrue(o.active_tray_icon)
-        self.assertEqual(o.action_click_left, O.ACTION_CLICK_NONE)
+        self.assertEqual(o.action_click_left, O.ACTION_CLICK_SHOW_MENU)   # 2.0b1
         self.assertEqual(o.tray_icon_path, '')
         self.assertTrue(o.automatic_culture)
         self.assertEqual(o.previous_culture, '')

@@ -373,13 +373,15 @@ SUITE_LINKS = (
     ('Scarica altri programmi', 'https://sourceforge.net/projects/py-portapack/files/py-Software/'),
     ('Segnala bug', 'https://github.com/pyportapack/py-PortaPack/issues'),
 )
-# Icone delle 4 voci dopo il separatore, dal codice colori dei progetti (17/12/2026);
-# in wPP solo Download aveva un'icona, la 23.ico di FolderIcons.
+# Icone delle 4 voci dopo il separatore (2.0b1, deciso il 18/12/2026): i 4
+# colori non usati ne' dai componenti (azzurro, verde_O, arancio_B, rosso_D,
+# blu_S) ne' dai README e dal sito (ciano, grigio_E, magenta, argento, giallo,
+# bronzo). In wPP solo Download aveva un'icona, la 23.ico di FolderIcons.
 SUITE_FOLDER_ICONS = {
-    'documents': 'verde_O.ico',
-    'downloads': 'blu_S.ico',
-    'folders': 'arancio_B.ico',
-    'links': 'rosso_D.ico',
+    'documents': 'beige_O.ico',
+    'downloads': 'rosso_R.ico',
+    'folders': 'oro.ico',
+    'links': 'verde_B.ico',
 }
 
 

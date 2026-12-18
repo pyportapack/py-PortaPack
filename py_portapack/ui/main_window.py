@@ -96,6 +96,7 @@ from ..shell.launch import ShellError
 from .icons import IconProvider, app_icon
 from .properties import CategoryDialog, GroupDialog, ProgramDialog
 from .startup import dock_position
+from .tray_search import EXTRA_WIDTH, SearchPopup, fit_text, max_menu_width
 
 if TYPE_CHECKING:                       # pragma: no cover
     from ..app import AppContext
@@ -1235,7 +1236,16 @@ class MainWindow(QMainWindow):
         self.action('tsmNotifyExit', 'Exit', self.quit_app, m)
         self.tray_item_actions: list[QAction] = []
         self.tray_mru_actions: list[QAction] = []
-        self.tray.setContextMenu(m)
+        # 2.0b1: niente setContextMenu, il clic destro apre il menu di ricerca
+        # (ActivationReason.Context in tray_activated).
+        self.tray_search = SearchPopup(lambda: self.root, self.ctx.mru.newest_first,
+                                       self.icons.icon, self.execute_item,
+                                       self.t('TabPageSearch', 'Search'))
+        # Un clic sinistro si distingue dal doppio clic solo dopo l'intervallo
+        # del doppio clic di Windows: fino ad allora il menu aspetta.
+        self.tray_click_timer = QTimer(self)
+        self.tray_click_timer.setSingleShot(True)
+        self.tray_click_timer.timeout.connect(self.tray_left_click)
 
     def change_tray_icon(self) -> None:
         """NotifyIconController.ChangeIcon: TrayIconPath o l'icona del menu."""
@@ -1270,9 +1280,16 @@ class MainWindow(QMainWindow):
         else:
             self.setWindowOpacity(1.0)
 
+    def _menu_text(self, text: str) -> str:
+        """2.0b1: il menu della tray si allarga per i nomi lunghi fino al 20%
+        dello schermo; oltre, il nome e' accorciato con '...'."""
+        limit = max_menu_width(self, QCursor.pos()) - EXTRA_WIDTH
+        return fit_text(text, self.tray_menu.fontMetrics(), limit).replace('&', '&&')
+
     def _leaf_action(self, leaf: MenuLeaf, parent) -> QAction:
-        act = QAction(self.icons.icon(leaf), leaf.text.replace('&', '&&'), parent)
-        act.setToolTip(leaf.description)
+        act = QAction(self.icons.icon(leaf), self._menu_text(leaf.text), parent)
+        act.setToolTip(leaf.text if self._menu_text(leaf.text) != leaf.text.replace('&', '&&')
+                       else leaf.description)
         act.triggered.connect(lambda checked=False, l=leaf: self.execute_item(l))
         return act
 
@@ -1280,7 +1297,8 @@ class MainWindow(QMainWindow):
         added = []
         for comp in node.children:
             if isinstance(comp, MenuNode):
-                sub = QMenu(comp.text.replace('&', '&&'), menu)
+                sub = QMenu(self._menu_text(comp.text), menu)
+                sub.setToolTipsVisible(True)
                 sub.setIcon(self.icons.icon(comp))
                 self._fill_tray_menu(sub, comp, None)
                 act = sub.menuAction()
@@ -1327,14 +1345,26 @@ class MainWindow(QMainWindow):
                 self.tray_mru_actions.append(act)
 
     def tray_activated(self, reason) -> None:
+        """2.0b1: clic sinistro il menu (ActionClickLeft, ora 2 come
+        predefinito), doppio clic la configurazione, clic destro il menu di
+        ricerca."""
         if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
+            self.tray_click_timer.stop()
+            self.tray_menu.hide()
             self.do_show()
         elif reason == QSystemTrayIcon.ActivationReason.Trigger:
-            action = self.options.action_click_left
-            if action == ACTION_CLICK_SHOW_MENU:
-                self.tray_menu.popup(QCursor.pos())
-            elif action == ACTION_CLICK_SHOW_WINDOW:
-                self.do_show()
+            self.tray_click_pos = QCursor.pos()
+            self.tray_click_timer.start(QApplication.doubleClickInterval())
+        elif reason == QSystemTrayIcon.ActivationReason.Context:
+            self.tray_click_timer.stop()
+            self.tray_search.open_at(QCursor.pos())
+
+    def tray_left_click(self) -> None:
+        action = self.options.action_click_left
+        if action == ACTION_CLICK_SHOW_MENU:
+            self.tray_menu.popup(getattr(self, 'tray_click_pos', None) or QCursor.pos())
+        elif action == ACTION_CLICK_SHOW_WINDOW:
+            self.do_show()
 
     # ------------------------------------------------------------------
     # Finestra

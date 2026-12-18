@@ -59,8 +59,7 @@ class TestPackIni(unittest.TestCase):
         self.assertEqual([n for n, _, _ in packs['Standard'].portable],
                          ['KeePassXC', 'Notepad++', 'EjectUSB'])
         self.assertEqual(packs['Standard'].autorun, {'EjectUSB': 3})   # alla chiusura
-        self.assertIn(('py-FreeFileSync', 'Utility'), packs['Essentials'].software)
-        # Giga: Standard piu' SumatraPDF, VSCodium, OBS, Kdenlive, Zen, Inkscape e FreeFileSync;
+        # Giga: Standard piu' SumatraPDF, VSCodium, OBS, Kdenlive, Zen e Inkscape;
         # EjectUSB solo in Standard, per tenerlo il piu' vicino possibile a wPP.
         # Cafe e MagicMailMonitor solo in Standard.
         only_std = ('py-Cafe', 'py-MagicMailMonitor')
@@ -68,7 +67,7 @@ class TestPackIni(unittest.TestCase):
                          [s for s in packs['Standard'].software if s[0] not in only_std]
                          + [('py-VSCodium', 'Sviluppo/Web'), ('py-OBS-Studio', 'Multimedia'),
                             ('py-Kdenlive', 'Multimedia'), ('py-Zen', 'Internet'),
-                            ('py-Inkscape', 'Grafica'), ('py-FreeFileSync', 'Utility')])
+                            ('py-Inkscape', 'Grafica')])
         self.assertEqual([n for n, _, _ in packs['Giga'].portable],
                          ['KeePassXC', 'SumatraPDF', 'Notepad++'])
         self.assertEqual(packs['Giga'].autorun, {})
@@ -182,8 +181,8 @@ class TestBuild(unittest.TestCase):
         self.assertTrue(rest[1].is_not_on_mru)
         icons = 'py-PortaPack\\User\\py-portapack_launcher\\FolderIcons\\'
         self.assertEqual([c.icon_source_path for c in rest[1:]],
-                         [icons + 'verde_O.ico', icons + 'blu_S.ico',
-                          icons + 'arancio_B.ico', icons + 'rosso_D.ico'])
+                         [icons + 'beige_O.ico', icons + 'rosso_R.ico',
+                          icons + 'oro.ico', icons + 'verde_B.ico'])
         self.assertEqual([(i.text, i.link) for i in rest[3].children][:2],
                          [('Root', '$ASuite'), ('Backups', 'py-PortaPack\\Backups')])
         self.assertEqual(rest[3].children[-1].link, 'py-PortaPack\\py-Drive')

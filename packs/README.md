@@ -14,9 +14,14 @@ se il pack li prevede, i programmi presi dai pacchetti di
 | Pack | Contenuto | Stato |
 |---|---|---|
 | **Menu** | solo il menu e la struttura delle cartelle, senza programmi, come `wpp_menu_net_2.9.71.zip` (anche in versione `_onedir`) | pubblicato dalla 1.0a1 |
-| **Essentials** | 7-Zip, Firefox, WinSCP, PuTTY, Thunderbird, LibreOffice, VSCodium, FreeFileSync (solo launcher, dalla 1.1), SumatraPDF e Notepad++ (portatile nativo) | dalla 1.0 |
+| **Essentials** | 7-Zip, Firefox, WinSCP, PuTTY, Thunderbird, LibreOffice, VSCodium, SumatraPDF e Notepad++ (portatile nativo) | dalla 1.0 |
 | **Standard** | i programmi di winPenPack 4.5.1 (stesso ordine e categorie), con KeePassXC al posto di KeePass-1 e Notepad++ al posto di SciTE, con EjectUSB, Cafe e MagicMailMonitor | dalla 1.0 |
-| **Giga** | Standard più SumatraPDF, VSCodium, OBS Studio, Kdenlive e Zen; dalla 1.1 anche Inkscape e FreeFileSync (solo launcher) | dalla 1.0 |
+| **Giga** | Standard più SumatraPDF, VSCodium, OBS Studio, Kdenlive e Zen; dalla 2.0b1 anche Inkscape | dalla 1.0 |
+
+In un pack vanno solo programmi completi: il pacchetto deve contenere il
+programma in `Bin\` o scaricarlo al primo avvio (`Download=true` in `build.ini`).
+I pacchetti solo launcher (py-Supremo, py-FreeFileSync, py-Greenshot...) restano
+fuori.
 
 Ogni pack ha una cartella con il suo `pack.ini` (impostazioni di build, non
 distribuite), come i progetti di py-Software hanno `build.ini`:
@@ -116,9 +121,13 @@ pack lists them, the programs taken from the
 | Pack | Contents | Status |
 |---|---|---|
 | **Menu** | the menu and the folder layout only, no programs, like `wpp_menu_net_2.9.71.zip` (also as `_onedir`) | published since 1.0a1 |
-| **Essentials** | 7-Zip, Firefox, WinSCP, PuTTY, Thunderbird, LibreOffice, VSCodium, FreeFileSync (launcher only, since 1.1), SumatraPDF and Notepad++ (natively portable) | since 1.0 |
+| **Essentials** | 7-Zip, Firefox, WinSCP, PuTTY, Thunderbird, LibreOffice, VSCodium, SumatraPDF and Notepad++ (natively portable) | since 1.0 |
 | **Standard** | the winPenPack 4.5.1 programs (same order and categories), with KeePassXC instead of KeePass-1 and Notepad++ instead of SciTE, with EjectUSB, Cafe and MagicMailMonitor | since 1.0 |
-| **Giga** | Standard plus SumatraPDF, VSCodium, OBS Studio, Kdenlive and Zen; since 1.1 also Inkscape and FreeFileSync (launcher only) | since 1.0 |
+| **Giga** | Standard plus SumatraPDF, VSCodium, OBS Studio, Kdenlive and Zen; since 2.0b1 also Inkscape | since 1.0 |
+
+A pack only holds complete programs: the package must contain the program in
+`Bin\` or download it on first start (`Download=true` in `build.ini`).
+Launcher-only packages (py-Supremo, py-FreeFileSync, py-Greenshot...) stay out.
 
 Each pack has a folder with its `pack.ini` (build settings, not distributed),
 like the py-Software projects have `build.ini`. `[Pack]` holds `Name`,

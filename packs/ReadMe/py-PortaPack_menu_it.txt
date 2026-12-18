@@ -68,6 +68,21 @@ Esistono due forme dello stesso menu:
 -------------
 
 ------
+2.0b1
+------
+[Add]
+Icona nella tray: il clic sinistro apre il menu, il doppio clic la
+configurazione, il clic destro un menu di ricerca: mentre scrivi mostra solo i
+programmi che contengono il testo, senza categorie (a casella vuota i
+recenti). Il menu si allarga per i nomi lunghi fino al 20% dello schermo.
+[Chg]
+Nuove icone per Documenti, Download, Cartelle e py-PortaPack in fondo al
+menu, con colori non usati dai componenti. Nei pack solo programmi completi
+(niente pacchetti solo launcher); Giga con Inkscape. Opzione --split per i
+pack divisi in volumi.
+
+
+------
 1.0
 ------
 [Add]

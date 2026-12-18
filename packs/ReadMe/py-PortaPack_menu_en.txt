@@ -67,6 +67,21 @@ The same menu comes in two forms:
 ------------
 
 ------
+2.0b1
+------
+[Add]
+Tray icon: left click opens the menu, double click the configuration, right
+click a search menu: as you type it shows only the programs containing the
+text, without categories (with an empty box, the recent ones). The menu
+widens for long names up to 20% of the screen.
+[Chg]
+New icons for Documents, Downloads, Folders and py-PortaPack at the bottom of
+the menu, with colors not used by the components. Packs only hold complete
+programs (no launcher-only packages); Giga with Inkscape. --split option for
+packs split into volumes.
+
+
+------
 1.0
 ------
 [Add]
