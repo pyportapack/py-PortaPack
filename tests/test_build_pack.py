@@ -59,14 +59,16 @@ class TestPackIni(unittest.TestCase):
         self.assertEqual([n for n, _, _ in packs['Standard'].portable],
                          ['KeePassXC', 'Notepad++', 'EjectUSB'])
         self.assertEqual(packs['Standard'].autorun, {'EjectUSB': 3})   # alla chiusura
-        # Giga: Standard piu' SumatraPDF, VSCodium, OBS, Kdenlive e Zen;
+        self.assertIn(('py-FreeFileSync', 'Utility'), packs['Essentials'].software)
+        # Giga: Standard piu' SumatraPDF, VSCodium, OBS, Kdenlive, Zen, Inkscape e FreeFileSync;
         # EjectUSB solo in Standard, per tenerlo il piu' vicino possibile a wPP.
         # Cafe e MagicMailMonitor solo in Standard.
         only_std = ('py-Cafe', 'py-MagicMailMonitor')
         self.assertEqual(packs['Giga'].software,
                          [s for s in packs['Standard'].software if s[0] not in only_std]
                          + [('py-VSCodium', 'Sviluppo/Web'), ('py-OBS-Studio', 'Multimedia'),
-                            ('py-Kdenlive', 'Multimedia'), ('py-Zen', 'Internet')])
+                            ('py-Kdenlive', 'Multimedia'), ('py-Zen', 'Internet'),
+                            ('py-Inkscape', 'Grafica'), ('py-FreeFileSync', 'Utility')])
         self.assertEqual([n for n, _, _ in packs['Giga'].portable],
                          ['KeePassXC', 'SumatraPDF', 'Notepad++'])
         self.assertEqual(packs['Giga'].autorun, {})
