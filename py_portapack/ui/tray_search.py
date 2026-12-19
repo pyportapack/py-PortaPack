@@ -14,17 +14,21 @@
 #  sono accorciati con "..." e il nome intero e' nel suggerimento.
 #
 #  2.0b2: in fondo, dopo un separatore, la voce Esci come nel menu completo.
+#  2.0b3: il menu del clic sinistro prende la stessa grafica (tray_menu_style,
+#  style_tray_menu) e lo stesso pulsante Esci grande e centrato
+#  (make_exit_button), per uniformita'.
 # ------------------------------------------------------------------------------
-"""SearchPopup: il menu con casella di ricerca del clic destro sulla tray."""
+"""SearchPopup: il menu con casella di ricerca del clic destro sulla tray, e la
+grafica comune con il menu del clic sinistro."""
 
 from __future__ import annotations
 
 from typing import Callable, Iterable
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
-from PySide6.QtGui import QFontMetrics, QGuiApplication, QIcon, QKeyEvent
-from PySide6.QtWidgets import (QFrame, QLineEdit, QListWidget, QListWidgetItem, QSizePolicy,
-                               QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtGui import QFontMetrics, QGuiApplication, QIcon, QKeyEvent, QPalette
+from PySide6.QtWidgets import (QFrame, QLineEdit, QListWidget, QListWidgetItem, QMenu,
+                               QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 from ..model.menu import LeafType, MenuItem, MenuLeaf, MenuNode
 
@@ -36,6 +40,52 @@ MIN_WIDTH = 260
 MAX_ROWS = 18
 # Spazio di icona, margini e barra di scorrimento oltre al testo (pixel).
 EXTRA_WIDTH = 64
+# Altezza del pulsante Esci, in entrambi i menu (pixel).
+EXIT_HEIGHT = 32
+
+
+def make_exit_button(parent: QWidget, text: str, on_click: Callable[[], None]) -> QToolButton:
+    """Il pulsante Esci dei due menu della tray: largo quanto il menu, testo
+    centrato, piatto finche' il mouse non ci passa sopra."""
+    button = QToolButton(parent)
+    button.setText(text)
+    button.setAutoRaise(True)
+    button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+    button.setFixedHeight(EXIT_HEIGHT)
+    button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+    button.clicked.connect(on_click)
+    return button
+
+
+def tray_menu_style(palette: QPalette) -> str:
+    """Foglio di stile del menu del clic sinistro, come il menu di ricerca:
+    fondo e bordo arrotondato del pannello, righe alte come quelle della lista
+    e selezione appena piu' chiara (o scura) del fondo, chiaro o scuro che sia
+    il tema di Windows."""
+    text = palette.color(QPalette.ColorRole.Text)
+    hover = f'rgba({text.red()}, {text.green()}, {text.blue()}, 22)'
+    line = f'rgba({text.red()}, {text.green()}, {text.blue()}, 40)'
+    return (
+        'QMenu { background-color: palette(base); color: palette(text);'
+        f' border: 1px solid {line}; border-radius: 8px; padding: 4px; }}'
+        ' QMenu::item { background: transparent; border-radius: 4px;'
+        ' padding: 7px 28px 7px 8px; margin: 0px; }'
+        f' QMenu::item:selected {{ background-color: {hover}; }}'
+        ' QMenu::item:disabled { color: palette(mid); }'
+        ' QMenu::icon { padding-left: 8px; }'
+        f' QMenu::separator {{ height: 1px; background: {line}; margin: 4px 2px; }}'
+    )
+
+
+def style_tray_menu(menu: QMenu, palette: QPalette | None = None) -> None:
+    """Applica la grafica del menu di ricerca a menu (e ai sottomenu, che
+    ereditano il foglio di stile; ognuno pero' chiama questa funzione per il
+    fondo trasparente degli angoli arrotondati)."""
+    menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+    menu.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+    menu.setWindowFlag(Qt.WindowType.NoDropShadowWindowHint, True)
+    if palette is not None:
+        menu.setStyleSheet(tray_menu_style(palette))
 
 
 def max_menu_width(widget: QWidget | None = None, pos: QPoint | None = None) -> int:
@@ -141,13 +191,8 @@ class SearchPopup(QFrame):
         self.exit_separator.setFrameShape(QFrame.Shape.HLine)
         self.exit_separator.setFrameShadow(QFrame.Shadow.Sunken)
         box.addWidget(self.exit_separator)
-        self.exit_button = QToolButton(self)
+        self.exit_button = make_exit_button(self, exit_text, self._exit)
         self.exit_button.setObjectName('tsmSearchExit')
-        self.exit_button.setText(exit_text)
-        self.exit_button.setAutoRaise(True)
-        self.exit_button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.exit_button.setStyleSheet('text-align: left; padding: 3px 6px;')
-        self.exit_button.clicked.connect(self._exit)
         box.addWidget(self.exit_button)
         self.exit_separator.setVisible(on_exit is not None)
         self.exit_button.setVisible(on_exit is not None)
@@ -192,7 +237,7 @@ class SearchPopup(QFrame):
         row_h = max(self.list.sizeHintForRow(0), 18) if rows else 0
         height = self.search.sizeHint().height() + 12
         if self.on_exit is not None:
-            height += self.exit_button.sizeHint().height() + 2 + 8
+            height += EXIT_HEIGHT + 2 + 8
         if rows:
             height += rows * row_h + 2 * self.list.frameWidth() + 4
         self.setFixedSize(width, height)

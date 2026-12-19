@@ -9,7 +9,7 @@ import unittest
 
 try:
     os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-    from PySide6.QtCore import QPoint
+    from PySide6.QtCore import QPoint, Qt
     from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 except ImportError:                     # pragma: no cover
     QApplication = None
@@ -134,6 +134,33 @@ class TestTrayClicks(unittest.TestCase):
         popup.exit_button.click()
         self.assertEqual(quit_calls, [True])
         self.assertFalse(popup.isVisible())
+
+    def test_left_menu_same_look_as_search(self):
+        """2.0b3: stessa grafica e stesso pulsante Esci nei due menu."""
+        from PySide6.QtWidgets import QToolButton, QWidgetAction
+        from py_portapack.ui.tray_search import EXIT_HEIGHT
+        menu = self.win.tray_menu
+        self.assertIn('border-radius', menu.styleSheet())
+        self.assertTrue(menu.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground))
+        exit_act = menu.actions()[-1]
+        self.assertIsInstance(exit_act, QWidgetAction)
+        button = exit_act.defaultWidget()
+        self.assertIsInstance(button, QToolButton)
+        popup_button = self.win.tray_search.exit_button
+        self.assertEqual(button.text(), popup_button.text())
+        self.assertEqual(button.height(), EXIT_HEIGHT)
+        self.assertEqual(popup_button.height(), EXIT_HEIGHT)
+        quit_calls = []
+        self.win.quit_app = lambda: quit_calls.append(True)
+        exit_act.triggered.disconnect()
+        exit_act.triggered.connect(lambda: self.win.quit_app())
+        menu.popup(QPoint(100, 100))
+        button.click()
+        self.assertEqual(quit_calls, [True])
+        self.assertFalse(menu.isVisible())
+        subs = [a.menu() for a in menu.actions() if a.menu()]
+        self.assertTrue(all(s.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+                            for s in subs))
 
     def test_search_runs_first_match(self):
         leaf = next(c for c in self.ctx.doc.root.walk() if isinstance(c, MenuItem))

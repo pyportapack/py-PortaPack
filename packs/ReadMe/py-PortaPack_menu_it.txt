@@ -68,6 +68,16 @@ Esistono due forme dello stesso menu:
 -------------
 
 ------
+2.0b3
+------
+[Mod]
+Il menu del clic sinistro sull'icona nella tray ha la stessa grafica del menu
+di ricerca del clic destro: pannello arrotondato, righe più alte e il pulsante
+Esci grande e centrato in fondo.
+Il pacchetto py-PortaPack_Menu contiene solo il programma, senza la struttura
+delle cartelle: per una suite nuova senza programmi c'è il pack Personal.
+
+------
 2.0b2
 ------
 [Add]

@@ -67,6 +67,15 @@ The same menu comes in two forms:
 ------------
 
 ------
+2.0b3
+------
+[Mod]
+The left-click tray menu has the same look as the right-click search menu:
+rounded panel, taller rows and the big centered Exit button at the bottom.
+The py-PortaPack_Menu package holds only the program, without the folder
+layout: for a new suite without programs there is the Personal pack.
+
+------
 2.0b2
 ------
 [Add]

@@ -95,7 +95,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox,
                                QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
                                QLineEdit, QMainWindow, QMenu, QMessageBox, QProgressDialog, QPushButton,
                                QSystemTrayIcon, QTableWidget, QTableWidgetItem, QTabWidget,
-                               QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget, QWidgetAction)
 
 from .. import VERSION
 from ..model import item_info
@@ -114,7 +114,8 @@ from .about_author import XCredits, XCreditsDialog
 from .icons import IconProvider, app_icon
 from .properties import CategoryDialog, GroupDialog, ProgramDialog
 from .startup import dock_position
-from .tray_search import EXTRA_WIDTH, SearchPopup, fit_text, max_menu_width
+from .tray_search import (EXTRA_WIDTH, SearchPopup, fit_text, make_exit_button, max_menu_width,
+                          style_tray_menu)
 
 if TYPE_CHECKING:                       # pragma: no cover
     from ..app import AppContext
@@ -1629,7 +1630,20 @@ class MainWindow(QMainWindow):
         self.tray_mru_end = m.addSeparator()              # tsmEndMRUPlaceHolder
         # Esci e' sempre l'ultima voce, con un solo separatore sopra (QMenu
         # unisce i separatori vicini quando i Recenti sono nascosti).
-        self.action('tsmNotifyExit', 'Exit', self.quit_app, m)
+        # 2.0b3: Esci e' il pulsante grande e centrato del menu di ricerca, e
+        # il menu ha la sua stessa grafica (style_tray_menu), per uniformita'.
+        exit_act = self.tray_exit_action = QWidgetAction(m)
+        exit_act.setObjectName('tsmNotifyExit')
+        exit_act.setText(self.t('tsmNotifyExit', 'Exit'))
+        exit_act.triggered.connect(self.quit_app)
+        self.tray_exit_button = make_exit_button(
+            m, exit_act.text(), lambda: (m.hide(), exit_act.trigger()))
+        self.tray_exit_button.setObjectName('tsmNotifyExitButton')
+        exit_act.setDefaultWidget(self.tray_exit_button)
+        m.addAction(exit_act)
+        m.setToolTipsVisible(True)
+        style_tray_menu(m, self.palette())
+        style_tray_menu(self.tray_recents)
         self.tray_item_actions: list[QAction] = []
         self.tray_mru_actions: list[QAction] = []
         # 2.0b1: niente setContextMenu, il clic destro apre il menu di ricerca
@@ -1692,6 +1706,7 @@ class MainWindow(QMainWindow):
             if isinstance(comp, MenuNode):
                 sub = QMenu(self._menu_text(comp.text), menu)
                 sub.setToolTipsVisible(True)
+                style_tray_menu(sub)
                 sub.setIcon(self.icons.icon(comp))
                 self._fill_tray_menu(sub, comp, None)
                 act = sub.menuAction()
