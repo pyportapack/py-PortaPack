@@ -120,44 +120,58 @@ class TestTrayClicks(unittest.TestCase):
         self.assertTrue(self.win.tray_menu.isVisible())
         self.win.tray_menu.hide()
 
-    def test_exit_is_last_with_one_separator(self):
-        acts = [a for a in self.win.tray_menu.actions() if a.isVisible()]
-        self.assertEqual(acts[-1].objectName(), 'tsmNotifyExit')
-        self.assertTrue(acts[-2].isSeparator())
-        self.assertTrue(self.win.tray_menu.separatorsCollapsible())
-        popup = self.win.tray_search
-        popup.open_at(QPoint(100, 100))
-        self.assertTrue(popup.exit_button.isVisible())
-        self.assertTrue(popup.exit_separator.isVisible())
-        quit_calls = []
-        popup.on_exit = lambda: quit_calls.append(True)
-        popup.exit_button.click()
-        self.assertEqual(quit_calls, [True])
-        self.assertFalse(popup.isVisible())
-
-    def test_left_menu_same_look_as_search(self):
-        """2.0b3: stessa grafica e stesso pulsante Esci nei due menu."""
+    def test_exit_is_power_button_on_top(self):
+        """2.0b4: Esci e' il tasto di accensione in alto a destra nei due menu,
+        solo icona, con il suggerimento nella lingua del menu."""
         from PySide6.QtWidgets import QToolButton, QWidgetAction
-        from py_portapack.ui.tray_search import EXIT_HEIGHT
+        from py_portapack.ui.tray_search import EXIT_SIZE
         menu = self.win.tray_menu
         self.assertIn('border-radius', menu.styleSheet())
         self.assertTrue(menu.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground))
-        exit_act = menu.actions()[-1]
-        self.assertIsInstance(exit_act, QWidgetAction)
-        button = exit_act.defaultWidget()
-        self.assertIsInstance(button, QToolButton)
-        popup_button = self.win.tray_search.exit_button
-        self.assertEqual(button.text(), popup_button.text())
-        self.assertEqual(button.height(), EXIT_HEIGHT)
-        self.assertEqual(popup_button.height(), EXIT_HEIGHT)
+        acts = [a for a in menu.actions() if a.isVisible()]
+        self.assertEqual(acts[0].objectName(), 'tsmNotifyExit')
+        self.assertIsInstance(acts[0], QWidgetAction)
+        self.assertTrue(acts[1].isSeparator())
+        self.assertNotEqual(acts[-1].objectName(), 'tsmNotifyExit')
+        button = self.win.tray_exit_button
+        popup = self.win.tray_search
+        popup_button = popup.exit_button
+        for b in (button, popup_button):
+            self.assertIsInstance(b, QToolButton)
+            self.assertEqual(b.text(), '')
+            self.assertFalse(b.icon().isNull())
+            self.assertEqual(b.toolTip(), self.win.t('tsmNotifyExit', 'Exit'))
+            self.assertEqual((b.width(), b.height()), (EXIT_SIZE, EXIT_SIZE))
+        # Nel menu di ricerca sta sulla riga della casella, a destra.
+        popup.open_at(QPoint(100, 100))
+        self.assertTrue(popup_button.isVisible())
+        self.assertEqual(popup_button.y(), popup.search.y() + (popup.search.height() - EXIT_SIZE) // 2)
+        self.assertGreater(popup_button.x(), popup.search.x() + popup.search.width() - 1)
         quit_calls = []
+        popup.on_exit = lambda: quit_calls.append(True)
+        popup_button.click()
+        self.assertEqual(quit_calls, [True])
+        self.assertFalse(popup.isVisible())
         self.win.quit_app = lambda: quit_calls.append(True)
-        exit_act.triggered.disconnect()
-        exit_act.triggered.connect(lambda: self.win.quit_app())
+        acts[0].triggered.disconnect()
+        acts[0].triggered.connect(lambda: self.win.quit_app())
         menu.popup(QPoint(100, 100))
         button.click()
-        self.assertEqual(quit_calls, [True])
+        self.assertEqual(quit_calls, [True, True])
         self.assertFalse(menu.isVisible())
+
+    def test_menus_same_width(self):
+        """2.0b4: il menu completo e' largo come il menu di ricerca."""
+        from py_portapack.ui.tray_search import max_menu_width
+        menu = self.win.tray_menu
+        popup = self.win.tray_search
+        popup.open_at(QPoint(100, 100))
+        menu.popup(QPoint(100, 100))
+        expected = max_menu_width(menu, QPoint(100, 100))
+        self.assertEqual(popup.width(), expected)
+        self.assertGreaterEqual(menu.width(), expected)
+        menu.hide()
+        popup.hide()
         subs = [a.menu() for a in menu.actions() if a.menu()]
         self.assertTrue(all(s.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
                             for s in subs))

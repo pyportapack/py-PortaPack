@@ -115,6 +115,7 @@ from .icons import IconProvider, app_icon
 from .properties import CategoryDialog, GroupDialog, ProgramDialog
 from .startup import dock_position
 from .tray_search import (EXTRA_WIDTH, SearchPopup, fit_text, make_exit_button, max_menu_width,
+                          menu_header,
                           style_tray_menu)
 
 if TYPE_CHECKING:                       # pragma: no cover
@@ -1614,6 +1615,18 @@ class MainWindow(QMainWindow):
         self.change_tray_icon()
         self.tray.activated.connect(self.tray_activated)
         m = self.tray_menu = QMenu(self)
+        # 2.0b4: in cima il nome e Esci, il tasto di accensione a destra (come
+        # nel menu di ricerca), con il suggerimento nella lingua del menu.
+        exit_act = self.tray_exit_action = QWidgetAction(m)
+        exit_act.setObjectName('tsmNotifyExit')
+        exit_act.setText(self.t('tsmNotifyExit', 'Exit'))
+        exit_act.triggered.connect(self.quit_app)
+        self.tray_exit_button = make_exit_button(
+            m, exit_act.text(), lambda: (m.hide(), exit_act.trigger()))
+        self.tray_exit_button.setObjectName('tsmNotifyExitButton')
+        exit_act.setDefaultWidget(menu_header(m, 'py-PortaPack', self.tray_exit_button))
+        m.addAction(exit_act)
+        m.addSeparator()
         self.action('tsmNotifyConfig', 'Configuration', self.do_show, m)
         self.act_tray_check_upgrades = self.action(
             'tsmNotifyCheckUpgrades', self.t('tsmCheckUpgrades', 'Check Upgrades'),
@@ -1628,19 +1641,7 @@ class MainWindow(QMainWindow):
         self.tray_recents = QMenu(self.t('tsmMRURecents', 'Recents'), m)
         self.tray_recents_action = m.addMenu(self.tray_recents)
         self.tray_mru_end = m.addSeparator()              # tsmEndMRUPlaceHolder
-        # Esci e' sempre l'ultima voce, con un solo separatore sopra (QMenu
-        # unisce i separatori vicini quando i Recenti sono nascosti).
-        # 2.0b3: Esci e' il pulsante grande e centrato del menu di ricerca, e
-        # il menu ha la sua stessa grafica (style_tray_menu), per uniformita'.
-        exit_act = self.tray_exit_action = QWidgetAction(m)
-        exit_act.setObjectName('tsmNotifyExit')
-        exit_act.setText(self.t('tsmNotifyExit', 'Exit'))
-        exit_act.triggered.connect(self.quit_app)
-        self.tray_exit_button = make_exit_button(
-            m, exit_act.text(), lambda: (m.hide(), exit_act.trigger()))
-        self.tray_exit_button.setObjectName('tsmNotifyExitButton')
-        exit_act.setDefaultWidget(self.tray_exit_button)
-        m.addAction(exit_act)
+        # 2.0b3: il menu ha la grafica del menu di ricerca (style_tray_menu).
         m.setToolTipsVisible(True)
         style_tray_menu(m, self.palette())
         style_tray_menu(self.tray_recents)

@@ -68,6 +68,16 @@ Esistono due forme dello stesso menu:
 -------------
 
 ------
+2.0b4
+------
+[Mod]
+I due menu dell'icona nella tray sono sempre larghi uguale, il 20% dello
+schermo, anche il menu completo e i suoi sottomenu.
+Esci non è più il pulsante in fondo ai menu ma il tasto di accensione, come
+sui telecomandi, in alto a destra (nel menu di ricerca accanto alla casella),
+con il suggerimento nella lingua del menu.
+
+------
 2.0b3
 ------
 [Mod]

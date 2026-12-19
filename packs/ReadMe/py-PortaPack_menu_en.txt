@@ -67,6 +67,16 @@ The same menu comes in two forms:
 ------------
 
 ------
+2.0b4
+------
+[Mod]
+The two tray icon menus always have the same width, 20% of the screen,
+including the full menu and its submenus.
+Exit is no longer the button at the bottom of the menus but a power button,
+as on remote controls, at the top right (next to the box in the search
+menu), with a tooltip in the menu language.
+
+------
 2.0b3
 ------
 [Mod]
