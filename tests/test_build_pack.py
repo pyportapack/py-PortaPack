@@ -55,8 +55,10 @@ class TestPackIni(unittest.TestCase):
         self.assertEqual(bp.PACK_ICONS['personal'], 'rosa_pack_Personal.ico')
         self.assertEqual(packs['Personal'].portable, [])
         self.assertTrue(packs['Standard'].software)
-        self.assertIn('Notepad++', [n for n, _, _ in packs['Essentials'].portable])
-        # Standard: come wPP 4.5.1, con KeePassXC e Notepad++ ed EjectUSB.
+        # 19/12/2026: Notepad++ come py-Notepad++ (launcher da X-Notepad++ di wPP).
+        self.assertIn('py-Notepad++', [n for n, _ in packs['Essentials'].software])
+        self.assertNotIn('Notepad++', [n for n, _, _ in packs['Essentials'].portable])
+        # Standard: come wPP 4.5.1, con KeePassXC, py-Notepad++ ed EjectUSB.
         std = [n for n, _ in packs['Standard'].software]
         self.assertNotIn('py-VSCodium', std)
         self.assertIn('py-Cafe', std)
@@ -65,7 +67,8 @@ class TestPackIni(unittest.TestCase):
                                       ('py-Cafe chiusura', '/exit', 3)]})
         self.assertIn('py-MagicMailMonitor', std)
         self.assertEqual([n for n, _, _ in packs['Standard'].portable],
-                         ['KeePassXC', 'Notepad++', 'EjectUSB'])
+                         ['KeePassXC', 'EjectUSB'])
+        self.assertIn('py-Notepad++', std)
         self.assertEqual(packs['Standard'].autorun, {'EjectUSB': 3})   # alla chiusura
         # Giga: Standard piu' SumatraPDF, VSCodium, OBS, Kdenlive, Zen e Inkscape;
         # EjectUSB solo in Standard, per tenerlo il piu' vicino possibile a wPP.
@@ -77,7 +80,7 @@ class TestPackIni(unittest.TestCase):
                             ('py-Kdenlive', 'Multimedia'), ('py-Zen', 'Internet'),
                             ('py-Inkscape', 'Grafica')])
         self.assertEqual([n for n, _, _ in packs['Giga'].portable],
-                         ['KeePassXC', 'SumatraPDF', 'Notepad++'])
+                         ['KeePassXC', 'SumatraPDF'])
         self.assertEqual(packs['Giga'].autorun, {})
         self.assertEqual(packs['Personal'].base_name, f'py-PortaPack_Personal_{bp.VERSION}_win64')
         self.assertEqual(packs['Personal'].file_name(onedir=True),
