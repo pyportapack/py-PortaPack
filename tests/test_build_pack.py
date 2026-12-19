@@ -43,7 +43,10 @@ def write_ini(folder, text):
 class TestPackIni(unittest.TestCase):
     def test_repository_packs(self):
         packs = {p.name: p for p in bp.list_packs()}
-        self.assertEqual(sorted(packs), ['Essentials', 'Giga', 'Menu', 'Standard'])
+        self.assertEqual(sorted(packs), ['Essentials', 'Forge', 'Giga', 'Menu', 'Standard'])
+        forge = [n for n, _ in packs['Forge'].software]
+        self.assertIn('py-Python', forge)
+        self.assertEqual([n for n, _, _ in packs['Forge'].portable], ['Git', 'RegShot'])
         self.assertEqual(packs['Menu'].software, [])
         self.assertEqual(packs['Menu'].portable, [])
         self.assertTrue(packs['Standard'].software)

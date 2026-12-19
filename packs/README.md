@@ -17,6 +17,7 @@ se il pack li prevede, i programmi presi dai pacchetti di
 | **Essentials** | 7-Zip, Firefox, WinSCP, PuTTY, Thunderbird, LibreOffice, VSCodium, SumatraPDF e Notepad++ (portatile nativo) | dalla 1.0 |
 | **Standard** | i programmi di winPenPack 4.5.1 (stesso ordine e categorie), con KeePassXC al posto di KeePass-1 e Notepad++ al posto di SciTE, con EjectUSB, Cafe e MagicMailMonitor | dalla 1.0 |
 | **Giga** | Standard più SumatraPDF, VSCodium, OBS Studio, Kdenlive e Zen; dalla 2.0b1 anche Inkscape | dalla 1.0 |
+| **Forge** | gli strumenti per creare i py-Software: py-Python (con PyInstaller), VSCodium, WinMerge, 7-Zip, WinSCP, PuTTY, Git e RegShot (portatili nativi) | con il menu 2.0 |
 
 In un pack vanno solo programmi completi: il pacchetto deve contenere il
 programma in `Bin\` o scaricarlo al primo avvio (`Download=true` in `build.ini`).
@@ -124,6 +125,7 @@ pack lists them, the programs taken from the
 | **Essentials** | 7-Zip, Firefox, WinSCP, PuTTY, Thunderbird, LibreOffice, VSCodium, SumatraPDF and Notepad++ (natively portable) | since 1.0 |
 | **Standard** | the winPenPack 4.5.1 programs (same order and categories), with KeePassXC instead of KeePass-1 and Notepad++ instead of SciTE, with EjectUSB, Cafe and MagicMailMonitor | since 1.0 |
 | **Giga** | Standard plus SumatraPDF, VSCodium, OBS Studio, Kdenlive and Zen; since 2.0b1 also Inkscape | since 1.0 |
+| **Forge** | the tools to create py-Software packages: py-Python (with PyInstaller), VSCodium, WinMerge, 7-Zip, WinSCP, PuTTY, Git and RegShot (native portables) | with menu 2.0 |
 
 A pack only holds complete programs: the package must contain the program in
 `Bin\` or download it on first start (`Download=true` in `build.ini`).
