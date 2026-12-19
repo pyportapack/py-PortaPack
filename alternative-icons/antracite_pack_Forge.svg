@@ -1,27 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <!-- py-PortaPack: icona dei pack (bozza 19/12/2026). Scatola viola, colore
+  <!-- py-PortaPack: icona del pack Forge. Variante Forge: scatola antracite, colore
        non usato da componenti, README, sito e cartelle del menu, con il
        simbolo USB della suite portatile. GPL v3, come py-PortaPack. -->
   <defs>
     <linearGradient id="top" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#D2C4FF"/>
-      <stop offset="1" stop-color="#A68BFA"/>
+      <stop offset="0" stop-color="#9AA0A8"/>
+      <stop offset="1" stop-color="#6E747D"/>
     </linearGradient>
     <linearGradient id="left" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8E6BF2"/>
-      <stop offset="1" stop-color="#6A45DB"/>
+      <stop offset="0" stop-color="#565B63"/>
+      <stop offset="1" stop-color="#43474E"/>
     </linearGradient>
     <linearGradient id="right" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#5F3CCB"/>
-      <stop offset="1" stop-color="#43249E"/>
+      <stop offset="0" stop-color="#373A40"/>
+      <stop offset="1" stop-color="#222428"/>
     </linearGradient>
     <linearGradient id="tape" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.85"/>
-      <stop offset="1" stop-color="#EDE7FF" stop-opacity="0.75"/>
+      <stop offset="0" stop-color="#FFB27A"/>
+      <stop offset="1" stop-color="#FF7A2F"/>
     </linearGradient>
     <linearGradient id="badge" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#E4DCFF"/>
+      <stop offset="1" stop-color="#ECEDEF"/>
     </linearGradient>
     <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
       <feGaussianBlur stdDeviation="6"/>
@@ -36,11 +36,11 @@
   <polygon points="128,128 216,84 216,180 128,224" fill="url(#right)"/>
   <polygon points="128,40 216,84 128,128 40,84" fill="url(#top)"/>
   <polyline points="40,84 128,128 216,84" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="2" stroke-linejoin="round"/>
-  <polygon points="128,40 216,84 216,180 128,224 40,180 40,84" fill="none" stroke="#2E1675" stroke-opacity="0.55" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="128,40 216,84 216,180 128,224 40,180 40,84" fill="none" stroke="#111214" stroke-opacity="0.55" stroke-width="2" stroke-linejoin="round"/>
 
   <!-- nastro -->
   <polygon points="91,58.5 179,102.5 165,109.5 77,65.5" fill="url(#tape)"/>
-  <polygon points="179,102.5 179,198.5 165,205.5 165,109.5" fill="#FFFFFF" fill-opacity="0.55"/>
+  <polygon points="179,102.5 179,198.5 165,205.5 165,109.5" fill="#FF7A2F" fill-opacity="0.9"/>
 
   <!-- simbolo USB sul fianco -->
   <g transform="matrix(0.88 0.44 0 1 40 84)" fill="#FFFFFF" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
@@ -55,6 +55,6 @@
   <!-- badge del pack -->
   <circle cx="196" cy="196" r="46" fill="#0A0620" opacity="0.25" filter="url(#shadow)"/>
   <circle cx="194" cy="192" r="44" fill="url(#badge)"/>
-  <circle cx="194" cy="192" r="43" fill="none" stroke="#3B1F9E" stroke-opacity="0.5" stroke-width="2"/>
-  <text x="194" y="210" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="52" fill="#4B2BC8">P</text>
+  <circle cx="194" cy="192" r="43" fill="none" stroke="#2C2F34" stroke-opacity="0.5" stroke-width="2"/>
+  <text x="194" y="210" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="52" fill="#2C2F34">F</text>
 </svg>

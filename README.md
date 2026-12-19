@@ -80,7 +80,7 @@ avvia `py-<Nome>.exe`.
 | `packs/` | i pack della suite: [`build_pack.bat`](packs/README.md), una cartella con `pack.ini` per ogni pack (Menu, Essentials, Standard, Giga) e `ReadMe/`, le note messe accanto al menu |
 | `sourceforge/` | `README.md` della cartella principale dei file su SourceForge e `description.md`, i testi da incollare nella descrizione del progetto |
 | `tests/` | test automatici (`python -m unittest`) |
-| `icon/`, `alternative-icons/` | icona del progetto (azzurro_py-PortaPack) e icone alternative; `viola_pack*` è l'icona dei pack (base e una per pack con la lettera: Personal, Essentials, Standard, Giga, Forge) per sito, documentazione, `autorun.inf` e la voce delle informazioni del pack nel menu |
+| `icon/`, `alternative-icons/` | icona del progetto (azzurro_py-PortaPack) e icone alternative; `viola_pack` è l'icona generale dei pack e ogni pack ha la sua, con la lettera e un colore ispirato al nome (`rosa_pack_Personal`, `menta_pack_Essentials`, `kraft_pack_Standard`, `lime_pack_Giga`, `antracite_pack_Forge`), per sito, documentazione, `autorun.inf` e la voce delle informazioni del pack nel menu |
 
 Compatibilità con winPenPack: stessi formati di file dell'originale (il menu
 XML viene riscritto identico byte per byte); accanto all'exe si usa
@@ -160,7 +160,7 @@ extract it and run `py-<Name>.exe`.
 | `packs/` | the suite packs: [`build_pack.bat`](packs/README.md), one folder with a `pack.ini` per pack (Menu, Essentials, Standard, Giga) and `ReadMe/`, the notes placed next to the menu |
 | `sourceforge/` | the `README.md` of the SourceForge files root and `description.md`, the texts to paste into the project description |
 | `tests/` | automated tests (`python -m unittest`) |
-| `icon/`, `alternative-icons/` | project icon (azzurro_py-PortaPack) and alternative icons; `viola_pack*` is the pack icon (base, and one per pack with its letter: Personal, Essentials, Standard, Giga, Forge) for the site, the documentation, `autorun.inf` and the pack info entry of the menu |
+| `icon/`, `alternative-icons/` | project icon (azzurro_py-PortaPack) and alternative icons; `viola_pack` is the general pack icon and each pack has its own, with its letter and a colour inspired by its name (`rosa_pack_Personal`, `menta_pack_Essentials`, `kraft_pack_Standard`, `lime_pack_Giga`, `antracite_pack_Forge`), for the site, the documentation, `autorun.inf` and the pack info entry of the menu |
 
 winPenPack compatibility: same file formats as the original (the menu XML is
 written back byte for byte); next to the executable `py-PortaPack\` is used if
