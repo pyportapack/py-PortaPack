@@ -67,6 +67,34 @@ The same menu comes in two forms:
 ------------
 
 ------
+2.0b2
+------
+[Add]
+X Credits, Program home page and Search on py-PortaPack in the tree and
+search menus; with expert mode, the X Expert submenu (edit the launcher INI
+and log, log active, personal folders, remove software).
+Temporary shortcuts on the Desktop and in "Send to" for the items that ask
+for them, removed on exit. Global elevation: the first "Run as
+administrator" starts an elevated copy of the menu (a single UAC prompt)
+that runs as administrator only the programs in the menu and closes with
+the menu. Wizard for portable programs (.exe and .bat dropped or chosen with
+Install software): copies or moves them into Bin and creates the item.
+Export software (a reinstallable zip) and Remove software with file
+selection. Check upgrades (tree and tray, also at startup) against the
+py-Software upgrade list; clicking the notice opens the list.
+Autorun.inf created automatically on removable drives, if enabled in the
+options.
+Exit also at the bottom of the tray search menu. New option (Misc,
+TrayIcon) to swap the clicks: left the search, right the menu.
+[Chg]
+"Open program folder" opens the real program folder (Bin) for launchers.
+File associations and protocols stay disabled.
+[Fix]
+Left click on the tray icon opens the menu at once, without the short delay
+of 2.0b1.
+
+
+------
 2.0b1
 ------
 [Add]

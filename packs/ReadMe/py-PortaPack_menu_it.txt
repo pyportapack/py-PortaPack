@@ -68,6 +68,34 @@ Esistono due forme dello stesso menu:
 -------------
 
 ------
+2.0b2
+------
+[Add]
+X Credits, Pagina del programma e Cerca su py-PortaPack nel menu dell'albero
+e della ricerca; con la modalita' esperto il sottomenu X Expert (modifica INI
+e log del launcher, log attivo, cartelle personali, rimozione del software).
+Collegamenti temporanei sul Desktop e in "Invia a" per le voci che li
+chiedono, tolti alla chiusura. Elevazione globale: il primo "Esegui come
+amministratore" avvia una copia elevata del menu (un solo UAC) che avvia
+come amministratore solo i programmi presenti nel menu e si chiude con il
+menu. Procedura guidata per i programmi portatili (.exe e .bat trascinati o
+scelti con Installa software): copia o sposta in Bin e crea la voce.
+Esporta software (zip reinstallabile) e Rimuovi software con la scelta dei
+file. Controlla aggiornamenti (albero e tray, anche all'avvio) con la lista
+degli aggiornamenti di py-Software; un clic sull'avviso apre la lista.
+Autorun.inf creato in automatico sulle unita' rimovibili, se attivo nelle
+opzioni.
+Esci anche in fondo al menu di ricerca della tray. Nuova opzione (Varie,
+TrayIcon) per scambiare i clic: sinistro la ricerca, destro il menu.
+[Chg]
+"Apri cartella del programma" apre la cartella del programma vero (Bin) per
+i launcher. Associazioni dei file e protocolli restano disattivati.
+[Fix]
+Il clic sinistro sulla tray apre il menu subito, senza il piccolo ritardo
+della 2.0b1.
+
+
+------
 2.0b1
 ------
 [Add]

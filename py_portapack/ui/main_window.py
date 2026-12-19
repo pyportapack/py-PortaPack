@@ -41,20 +41,31 @@
 #  categoria); su una voce o un separatore vale la sua categoria, senza
 #  selezione la radice del menu.
 #
-#  Differenze provvisorie (fasi successive del piano):
-#   - Opzioni (M3), aggiornamenti (M5), esportazione e rimozione di
-#     software (M5), hotkey, collegamenti sul desktop e associazioni (M4)
-#     non ci sono ancora; la procedura guidata dei portatili (.exe,
-#     frmWizardImportApp) nemmeno: l'.exe diventa una voce normale;
-#   - la voce gia' presente non si cerca per WppURL (upgrades.ini, M5);
+#  Voci di informazione (2.0b2): Home page del programma, "Cerca su
+#  py-PortaPack" (pagina di download, cartella py-Software su SourceForge o
+#  ricerca nel repository py-Software al posto di winpenpack.com), X Credits
+#  (ui/about_author.py) e, con la modalita' esperto, X Expert: Edit Ini, Edit
+#  Log, Log attivo, Cartelle personali. "Associazioni e protocolli" c'e' ma e'
+#  disattivata (sospese, PIANO §8.7). Differenza voluta: tsmExpandAll (il menu
+#  che nasconde le voci meno usate) non c'e', il menu e' sempre completo;
+#  tsmFindFile, tsmImportList e tsmExportList erano nascosti anche nell'originale.
+#
+#  Novita' della 2.0b2 (M4-M5): collegamenti sul Desktop e in "Invia a"
+#  (shell/shortcuts.py), elevazione globale con la copia di supporto
+#  (shell/elevation.py), procedura guidata dei portatili
+#  (ui/wizard_import.py), Esporta / Rimuovi software (ui/files_list.py,
+#  shell/repackage.py), controllo degli aggiornamenti anche all'avvio
+#  (shell/upgrades.py, ui/upgrades_dialog.py) con l'avviso cliccabile.
+#
+#  Altre differenze:
 #   - oltre alle finestre Proprieta' il nome si cambia anche con F2
 #     direttamente nell'albero;
 #   - "Sposta elementi" usa anche il trascinamento nell'albero;
 #   - un file o una cartella trascinati da Esplora risorse su una categoria
 #     diventano una voce (InstallThisElement: cartella -> InstallFolder,
-#     altro -> InstallGenericFile); .exe e .bat finiscono anch'essi in
-#     InstallGenericFile finche' la procedura guidata dei portatili non c'e'
-#     (M5); gli .zip si installano (con Ctrl diventano una voce normale).
+#     .exe e .bat -> InstallPortable con la procedura guidata in
+#     ui/wizard_import.py, altro -> InstallGenericFile); gli .zip si
+#     installano (con Ctrl diventano una voce normale).
 #
 #  Aggancio ai bordi (SnappedForm): a fine spostamento o ridimensionamento
 #  (WM_EXITSIZEMOVE, l'originale usava WM_NCLBUTTONDOWN + WM_NCMOUSEMOVE),
@@ -72,10 +83,13 @@ import getpass
 import ntpath
 import os
 import platform
+import threading
+import urllib.parse
 import zipfile
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QAbstractNativeEventFilter, QEvent, QPoint, QSize, Qt, QTimer
+from PySide6.QtCore import (QAbstractNativeEventFilter, QEvent, QObject, QPoint, QSize, Qt,
+                            QTimer, Signal)
 from PySide6.QtGui import QAction, QCursor, QDrag, QFont, QIcon, QKeySequence
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox,
                                QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
@@ -84,15 +98,19 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import VERSION
-from ..model.menu import (ActionOnExe, LeafType, MenuComponent, MenuGroupSoftware, MenuItem,
-                          MenuLeaf, MenuNode, MenuSeparator)
+from ..model import item_info
+from ..model.menu import (ActionOnExe, LeafType, LinkType, MenuComponent, MenuGroupSoftware,
+                          MenuItem, MenuLeaf, MenuNode, MenuSeparator)
 from ..model.menu_xml import save_menu
 from ..model.options import ACTION_CLICK_SHOW_MENU, ACTION_CLICK_SHOW_WINDOW, DEFAULT_HOME_PAGE
 from ..model.search import search_items
 from ..shell import winapi
 from ..shell import installer
+from ..shell import upgrades
 from ..shell.hotkeys import WM_HOTKEY, HotKeyManager
 from ..shell.launch import ShellError
+from ..shell.shortcuts import ShortcutManager
+from .about_author import XCredits, XCreditsDialog
 from .icons import IconProvider, app_icon
 from .properties import CategoryDialog, GroupDialog, ProgramDialog
 from .startup import dock_position
@@ -110,6 +128,15 @@ PORTABLE_EXTENSIONS = ('.exe', '.bat')
 HOME_URL = DEFAULT_HOME_PAGE
 QWIDGETSIZE_MAX = (1 << 24) - 1
 TAGLINE = 'Your portable software suite, powered by Python.'
+SF_PY_SOFTWARE_URL = 'https://sourceforge.net/projects/py-portapack/files/py-Software/'
+# Controllo automatico degli aggiornamenti all'avvio (i test lo spengono).
+AUTO_UPGRADE_CHECK = True
+AUTO_UPGRADE_DELAY_MS = 5000
+
+
+class _UpgradeSignals(QObject):
+    """Risultato del controllo aggiornamenti, dal thread all'interfaccia."""
+    done = Signal(object)
 
 
 class HotKeyFilter(QAbstractNativeEventFilter):
@@ -334,6 +361,21 @@ class MainWindow(QMainWindow):
         self.hotkey_filter = HotKeyFilter(self)
         QApplication.instance().installNativeEventFilter(self.hotkey_filter)
         self.register_hotkeys()
+        # ProcessShortCuts.OnStart: collegamenti sul Desktop e in "Invia a".
+        self.shortcuts = ShortcutManager(self.ctx.layout.root_dir, self.ctx.first_instance,
+                                         lambda: self.options.debug_send_to_off)
+        self.sync_shortcuts()
+        # Controllo degli aggiornamenti: avviso cliccabile e avvio automatico
+        # (frmMain_Load: AutoWebCheck e DownloadListURL).
+        self.upgrade_pending = False
+        self.upgrade_list: list = []
+        self.notice_action = None
+        self.upgrade_signals = _UpgradeSignals(self)
+        self.upgrade_signals.done.connect(self.upgrades_checked)
+        self.tray.messageClicked.connect(self.notice_clicked)
+        self.act_tray_check_upgrades.setEnabled(bool(self.options.download_url))
+        if self.options.auto_web_check and self.options.download_url and AUTO_UPGRADE_CHECK:
+            QTimer.singleShot(AUTO_UPGRADE_DELAY_MS, self.check_upgrades)
 
     # ------------------------------------------------------------------
     # Testi
@@ -381,6 +423,18 @@ class MainWindow(QMainWindow):
         self.action('tsmOptions', 'Option', self.show_options, m)
         self.act_install = self.action('tsmInstallSoftware', 'Install Software...',
                                        self.install_software, m)
+        self.act_export_sw = self.action('tsmExportXSoftware', 'Export Software',
+                                         lambda: self.show_files_list(self.selected(), 'export'), m)
+        self.sep_info = m.addSeparator()            # tsmInfoSeparator
+        self.act_web_site = self.action('tsmWebSite', 'Program home page',
+                                        lambda: self.go_to_web_site(self.selected()), m)
+        self.act_wpp_site = self.action('tsmWppWebSite', 'Search on py-PortaPack',
+                                        lambda: self.search_on_site(self.selected()), m)
+        self.act_x_credits = self.action('tsmXCredits', 'X Credits',
+                                         lambda: self.show_x_credits(self.selected()), m)
+        self.act_check_upgrades = self.action('tsmCheckUpgrades', 'Check Upgrades',
+                                              lambda: self.check_upgrades(manual=True), m)
+        self.x_expert = self._build_x_expert(m)
         m.addSeparator()
         edit = m.addMenu(self.t('tsmEditSubMenu', 'Edit'))
         self.act_copy = self.action('tsmCopyElement', 'Copy', self.copy_selected, edit,
@@ -411,6 +465,246 @@ class MainWindow(QMainWindow):
         self.act_property = self.action('tsmProperty', 'Properties', self.edit_selected, m)
         for act in (self.act_copy, self.act_cut, self.act_paste, self.act_delete):
             self.tree.addAction(act)
+
+    def _build_x_expert(self, menu: QMenu) -> QMenu:
+        """tsmXExpert: visibile solo con la modalita' esperto (COptions.ExpertMode)."""
+        x = menu.addMenu(self.t('tsmXExpert', 'X Expert'))
+        x.menuAction().setObjectName('tsmXExpert')
+        self.act_edit_x_ini = self.action('tsmEditXIni', 'Edit Ini',
+                                          lambda: self.edit_x_ini(self.selected()), x)
+        self.act_edit_x_log = self.action('tsmEditXLog', 'Edit Log',
+                                          lambda: self.edit_x_log(self.selected()), x)
+        self.act_toggle_x_log = self.action('tsmToggleXLog', 'Log active',
+                                            lambda on: self.toggle_x_log(self.selected(), on), x)
+        self.act_toggle_x_log.setCheckable(True)
+        self.personal_folders = x.addMenu(self.t('tsmPersonalFolders', 'Personal folders'))
+        self.personal_folders.menuAction().setObjectName('tsmPersonalFolders')
+        lay = self.ctx.layout
+        for control, default, folder in (('tsmUserFolder', 'User', lambda: lay.user_root),
+                                         ('tsmBinFolder', 'Bin', lambda: lay.bin_dir),
+                                         ('tsmDocumentsFolder', 'Documents', lambda: lay.documents_dir),
+                                         ('tsmBackupsFolder', 'Backups', lambda: lay.backup_root),
+                                         ('tsmDownloadsFolder', 'Downloads', lambda: lay.downloads_dir)):
+            self.action(control, default,
+                        lambda _c=False, f=folder, c=control, d=default:
+                        self.open_personal_folder(self.selected(), f(), self.t(c, d)),
+                        self.personal_folders)
+        self.act_remove_sw = self.action('tsmRemoveSwFiles', 'Remove Software',
+                                         lambda: self.show_files_list(self.selected(), 'remove'), x)
+        x.addSeparator()
+        # tsmFileAssociation: le associazioni dei file e i protocolli sono
+        # sospesi (PIANO §8.7, confermato il 18/12/2026 per la 2.0b2): la voce
+        # c'e' come nell'originale ma resta disattivata.
+        self.act_file_association = self.action('tsmFileAssociation',
+                                                'Associations and Protocols enabled',
+                                                lambda: None, x)
+        self.act_file_association.setCheckable(True)
+        self.act_file_association.setEnabled(False)
+        return x
+
+    # --- informazioni e X Expert ----------------------------------------
+    def go_to_web_site(self, comp) -> None:
+        """frmMain.GoToWebSite: la home page del programma ([Version] Web)."""
+        if isinstance(comp, MenuItem):
+            url = item_info.official_web_site(comp, self.ctx.layout.root_dir)
+            if url.lower().startswith(('http://', 'https://')):
+                self.ctx.shell.execute_explorer(url)
+
+    def site_search_url(self, item: MenuItem) -> str:
+        """frmMain.SearchOnWppWebSite, con gli indirizzi di py-PortaPack.
+
+        Se la voce ha la pagina di download (Wpp URL) si apre quella; per un
+        launcher py-<Nome> la sua cartella di py-Software su SourceForge;
+        altrimenti la ricerca del nome nel repository py-Software (l'originale
+        cercava su winpenpack.com, che non c'e' piu').
+        """
+        cur = self.ctx.layout.root_dir
+        url = item_info.wpp_url(item, cur, self.ctx.layout.upgrades_ini)
+        if url:
+            return url
+        if item.is_launcher_software(cur):
+            base = ntpath.basename(item.link_absolute(cur)).rsplit('.', 1)[0]
+            if base.lower().startswith('py-'):
+                return SF_PY_SOFTWARE_URL + base + '/'
+        query = urllib.parse.quote_plus(f'repo:pyportapack/py-Software {item.text}')
+        return f'https://github.com/search?q={query}&type=code'
+
+    def search_on_site(self, comp) -> None:
+        if isinstance(comp, MenuItem):
+            self.ctx.shell.execute_explorer(self.site_search_url(comp))
+
+    def show_x_credits(self, comp) -> None:
+        """frmMain.ShowXCredits."""
+        if isinstance(comp, MenuItem):
+            XCreditsDialog(self.lang, XCredits.of(comp, self.ctx.layout.root_dir), self).exec()
+
+    # --- esporta / rimuovi software (frmFilesList) -----------------------
+    def show_files_list(self, comp, mode: str) -> bool:
+        """tsmExportXSoftware_Click / tsmRemoveSwFiles_Click; True se la voce e' stata tolta."""
+        from ..shell import repackage
+        from .files_list import FilesListDialog
+        if not isinstance(comp, MenuItem):
+            return False
+        title = (self.act_export_sw if mode == repackage.EXPORT else self.act_remove_sw).text()
+        lay = self.ctx.layout
+        try:
+            name = repackage.app_name(comp, lay)
+            if not name and comp.is_launcher_software(lay.root_dir):
+                # XfilesException: si chiede la cartella del programma in Bin\.
+                self.warn(self.lang.message('MSG_XFILE_INI_NOT_FOUND', 'X-File.INI Not Exist!')
+                          + '\n' + self.lang.message('MSG_SELECT_BIN_FOLDER',
+                                                      "Please select the 'Bin' folder of {0}",
+                                                      comp.text), title)
+                folder = QFileDialog.getExistingDirectory(self, title, lay.bin_dir)
+                rel = repackage._rel(folder.replace('/', '\\'), lay.bin_dir) if folder else ''
+                if not rel or '\\' in rel:
+                    return False
+                name = rel
+            entries = repackage.collect(comp, lay, mode, name)
+        except repackage.NotSoftwareError:
+            self.warn(self.lang.message('MSG_NOT_XSOFTWARE', '{0} is not a X-Software!',
+                                        comp.text), title)
+            return False
+        except OSError as exc:
+            self.warn(str(exc), title)
+            return False
+        if not entries:
+            self.warn(self.lang.message('MSG_USE_STANDARD_REMOVE',
+                                        "Software don't exist, please use standard remove "
+                                        'function'), title)
+            return False
+        dialog = FilesListDialog(self.ctx, self.lang, comp, mode, entries, self)
+        dialog.exec()
+        if dialog.removed:
+            self.silent_delete(comp)
+            return True
+        return False
+
+    def silent_delete(self, comp) -> None:
+        """frmMain.SilentDelete: toglie la voce senza chiedere."""
+        node = self.tree.currentItem()
+        if node is None or self.comp_of(node) is not comp:
+            return
+        self.remove_from_mru(comp)
+        self.take_item(node)
+        self.tree_changed()
+
+    # --- aggiornamenti (UpgradesController) ------------------------------
+    def check_upgrades(self, manual: bool = False) -> bool:
+        """UpgradesController.OnStart: scarica e confronta in un thread a parte."""
+        url = self.ctx.options.download_url
+        if not url:
+            return False
+        if self.upgrade_pending:
+            self.show_notice('MSG_UPGRADE_CHECK_ALREADY_IN_PROGRESS')
+            return False
+        self.upgrade_pending = True
+        if manual:
+            self.show_notice('MSG_STARTING_NEW_CHECK_UPGRADE')
+        lay = self.ctx.layout
+        items = upgrades.programs(self.root, lay.root_dir)
+
+        def work():
+            try:
+                xml_path = upgrades.download_list(url, lay.cache_dir, lay.user_dir)
+                found = upgrades.parse_list(xml_path)
+                result = (upgrades.match(found, items, lay.root_dir, lay.upgrades_ini),
+                          upgrades.menu_upgrade(found, VERSION), None)
+            except upgrades.CorruptedListError:
+                result = ([], None, 'MSG_CORRUPTED_ZIP_DOWNLOAD_LIST')
+            except upgrades.DownloadError:
+                result = ([], None, 'MSG_UNREACHABLE_DOWNLOAD_LIST_URL')
+            except Exception:              # noqa: BLE001 - MSG_UNABLE_TO_CHECK_UPGRADES
+                result = ([], None, 'MSG_UNABLE_TO_CHECK_UPGRADES')
+            self.upgrade_signals.done.emit((manual,) + result)
+        threading.Thread(target=work, daemon=True, name='py-PortaPack upgrades').start()
+        return True
+
+    def upgrades_checked(self, data) -> None:
+        """thChekUpdate (nel thread dell'interfaccia): avvisi e lista."""
+        manual, found, menu_new, error = data
+        self.upgrade_pending = False
+        self.upgrade_list = found
+        if error:
+            self.show_notice(error)
+            return
+        if menu_new is not None:
+            self.notice_action = lambda: self.ctx.shell.execute_explorer(menu_new.link)
+            self.show_notice('MSG_MENU_UPGRADE_AVAILABLE', 'py-PortaPack', VERSION,
+                             menu_new.version)
+        if found:
+            self.notice_action = self.show_upgrades
+            if len(found) == 1:
+                self.show_notice('MSG_ONE_UPGRADE_AVAILABLE')
+            else:
+                self.show_notice('MSG_NEW_UPGRADES_AVAILABLE', len(found))
+        elif manual:
+            self.show_notice('MSG_NO_UPGRADE_AVAILABLE')
+
+    def notice_clicked(self) -> None:
+        """NotifyWindow.TextClicked."""
+        action, self.notice_action = self.notice_action, None
+        if action is not None:
+            action()
+
+    def show_upgrades(self) -> None:
+        """frmUpgrades.DoShow."""
+        from .upgrades_dialog import UpgradesDialog
+        if not self.upgrade_list:
+            return
+        dialog = UpgradesDialog(self.ctx, self.lang, self.upgrade_list, self.icons.icon,
+                                self.ctx.shell.execute_explorer, self)
+        dialog.exec()
+
+    def _open_file(self, path: str) -> None:
+        """Una voce temporanea fuori dai recenti (oTempItem dell'originale)."""
+        temp = MenuItem('XIniFile')
+        temp.link = path
+        temp.is_not_on_mru = True
+        try:
+            self.ctx.shell.execute(temp, False)
+        except ShellError as exc:
+            self.warn(self.lang.message(exc.key, exc.key, *exc.args_))
+
+    def edit_x_ini(self, comp) -> None:
+        """tsmEditXIni_Click: apre l'INI del launcher (o wppConfig.ini)."""
+        if not isinstance(comp, MenuItem):
+            return
+        ini = comp.config_file_name(self.ctx.layout.root_dir)
+        if os.path.isfile(ini):
+            self._open_file(ini)
+        else:
+            self.warn(self.lang.message('MSG_XFILE_INI_NOT_FOUND', 'The X-File.INI does not exist!'))
+
+    def edit_x_log(self, comp) -> None:
+        """tsmEditXLog_Click: il .log accanto all'INI (come l'originale, anche se manca)."""
+        if isinstance(comp, MenuItem):
+            self._open_file(item_info.x_log_file(comp, self.ctx.layout.root_dir))
+
+    def toggle_x_log(self, comp, on: bool) -> None:
+        """tsmToggleXLog_Click: [Options] WriteLog dell'INI del launcher."""
+        if isinstance(comp, MenuItem):
+            try:
+                item_info.set_x_write_log(comp, self.ctx.layout.root_dir, on)
+            except OSError as exc:
+                QMessageBox.critical(self, self.windowTitle(), str(exc))
+
+    def open_personal_folder(self, comp, base: str, caption: str) -> None:
+        """tsmXFolder_Click: <cartella>\\<AppName> del launcher."""
+        if not isinstance(comp, MenuItem):
+            return
+        cur = self.ctx.layout.root_dir
+        ini = comp.config_file_name(cur)
+        if not os.path.isfile(ini):
+            self.warn(self.lang.message('MSG_XFILE_INI_NOT_FOUND', 'The X-File.INI does not exist!'))
+            return
+        app_name = item_info.x_app_name(comp, cur)
+        folder = ntpath.join(base, app_name) if app_name else ''
+        if folder and os.path.isdir(folder):
+            self.ctx.shell.run(folder, '', '')
+        else:
+            self.warn(self.lang.message('MSG_FOLDER_NOT_EXIST', 'Folder does not exist')
+                      + f'\n{caption}')
 
     def make_item(self, comp: MenuComponent) -> QTreeWidgetItem:
         """TreeNodeComponent."""
@@ -480,6 +774,12 @@ class MainWindow(QMainWindow):
         self.update_stats()
         self.update_actions()
         self.refresh_hotkeys()
+        self.sync_shortcuts()
+
+    def sync_shortcuts(self) -> None:
+        """ProcessShortCuts.Add/Remove (TreeNodeComponent) per tutte le voci."""
+        if getattr(self, 'shortcuts', None) is not None and not self.quitting:
+            self.shortcuts.sync(self.root)
 
     # ------------------------------------------------------------------
     # HotKey globali (ProcessGlobalHotKey)
@@ -538,6 +838,35 @@ class MainWindow(QMainWindow):
         self.act_add_group.setEnabled(isinstance(comp, MenuNode))
         self.act_install.setEnabled(True)  # vedi install_software
         self.act_property.setEnabled(comp is not None and not isinstance(comp, MenuSeparator))
+        self.update_info_actions(comp)
+
+    def update_info_actions(self, comp) -> None:
+        """AbstractMenuProcessor: voci di informazione e X Expert (solo sulle voci)."""
+        cur = self.ctx.layout.root_dir
+        is_item = isinstance(comp, MenuItem)
+        is_launcher = is_item and comp.is_launcher_software(cur)
+        is_exe = is_item and comp.link_type(cur) == LinkType.EXECUTABLE
+        self.act_web_site.setEnabled(is_item and bool(item_info.official_web_site(comp, cur)))
+        self.act_wpp_site.setEnabled(is_item)
+        self.act_x_credits.setEnabled(is_launcher)
+        expert = self.ctx.options.expert_mode
+        self.x_expert.menuAction().setVisible(expert)
+        self.x_expert.setEnabled(is_item)
+        self.act_edit_x_ini.setEnabled(is_exe)
+        self.act_edit_x_log.setEnabled(is_launcher)
+        self.act_toggle_x_log.setEnabled(is_launcher)
+        self.act_toggle_x_log.setChecked(is_launcher and item_info.x_write_log(comp, cur))
+        self.personal_folders.setEnabled(is_launcher)
+        # tsmExportXSoftware: eseguibili in Bin\ o tra i launcher; tsmRemoveSwFiles: eseguibili.
+        exportable = False
+        if is_exe:
+            link = ntpath.normcase(comp.link_absolute(cur))
+            lay = self.ctx.layout
+            exportable = any(link.startswith(ntpath.normcase(d) + '\\')
+                             for d in (lay.bin_dir, lay.drive_dir))
+        self.act_export_sw.setEnabled(exportable)
+        self.act_remove_sw.setEnabled(is_exe)
+        self.act_check_upgrades.setEnabled(bool(self.ctx.options.download_url))
 
     def show_tree_menu(self, pos: QPoint) -> None:
         self.update_actions()
@@ -689,8 +1018,50 @@ class MainWindow(QMainWindow):
                 return
             self.install_package(path)
             return
-        # .exe e .bat: InstallPortable (procedura guidata) arriva con M5.
+        if ext in PORTABLE_EXTENSIONS:
+            self.install_portable(path)
+            return
         self.install_link(path, folder_mode=False)
+
+    def install_portable(self, path: str) -> MenuItem | None:
+        """InstallPortable: procedura guidata, copia (o sposta) in Bin\\ e voce nuova."""
+        from .wizard_import import WizardImportDialog, can_import, import_portable
+        title = self.act_install.text()
+        layout = self.ctx.layout
+        if not can_import(path, layout.bin_dir):
+            self.warn(self.lang.message('MSG_INVALID_FOLDER', 'Invalid folder!'), title)
+            return None
+        dialog = WizardImportDialog(self.lang, path, layout.bin_dir, self)
+        if not dialog.exec():
+            return None
+        choice = dialog.choice
+        if not choice.only_selected_file and QMessageBox.question(
+                self, title,
+                self.lang.message('MSG_WARNING_COPY_FOLDER',
+                                  "Attention, this operation will copy (or it will move) all "
+                                  "the files and folders existing in '{0}' into your suite."
+                                  "\nContinue?", os.path.dirname(path)),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+            return None
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            target = import_portable(choice, layout.bin_dir, layout.documents_dir,
+                                     layout.downloads_dir)
+        except (OSError, ValueError) as exc:
+            self.warn(self.lang.message('MSG_UNABLE_TO_INSTALL_APPLICATION',
+                                        "Error installing '{0}'", choice.app_name)
+                      + f'\n\n{exc}', title)
+            return None
+        finally:
+            QApplication.restoreOverrideCursor()
+        # m_oXInstaller_Notify(PortableSoftware): la voce nuova nella categoria scelta.
+        result = installer.InstallResult(choice.app_name, installer.PackageType.PORTABLE_SOFTWARE,
+                                         [installer.InstalledItem(
+                                             choice.app_name,
+                                             layout.absolute_to_relative(target))])
+        added = self.add_installed_items(result)
+        return added[0] if added else None
 
     def install_software(self) -> None:
         """tsmInstallSoftware_Click: sceglie uno .zip (o .exe) e lo installa."""
@@ -791,7 +1162,17 @@ class MainWindow(QMainWindow):
             new.description = entry.description
             if result.property_file:
                 installer.read_from_ini(new, result.property_file)
-            existing = next((c for c in children if isinstance(self.comp_of(c), MenuItem)
+            # prima per WppURLID (il "link forte"), poi per collegamento e parametri,
+            # infine per nome.
+            existing = None
+            cur_dir, up_ini = self.ctx.layout.root_dir, self.ctx.layout.upgrades_ini
+            new_id = upgrades.url_id(item_info.wpp_url(new, cur_dir, up_ini))
+            if new_id:
+                existing = next((c for c in children if isinstance(self.comp_of(c), MenuItem)
+                                 and upgrades.url_id(item_info.wpp_url(
+                                     self.comp_of(c), cur_dir, up_ini)) == new_id), None)
+            if existing is None:
+                existing = next((c for c in children if isinstance(self.comp_of(c), MenuItem)
                              and self.comp_of(c).link.lower() == new.link.lower()
                              and self.comp_of(c).parameters.lower() == new.parameters.lower()),
                             None)
@@ -1055,9 +1436,15 @@ class MainWindow(QMainWindow):
         self.action('tsmLsvSaveList', 'Save list', self.save_list_clicked, m)
         self.action('tsmLsvOptions', 'Option', self.show_options, m)
         m.addSeparator()
-        self.action('tsmLsvGoTree', 'Locate in menu', self.goto_found, m)
+        self.act_lsv_web_site = self.action('tsmLsvWebSite', 'Program home page',
+                                            lambda: self.go_to_web_site(self.found_item()), m)
+        self.action('tsmLsvWppWebSite', 'Search on py-PortaPack',
+                    lambda: self.search_on_site(self.found_item()), m)
+        self.act_lsv_x_credits = self.action('tsmLsvXCredits', 'X Credits',
+                                             lambda: self.show_x_credits(self.found_item()), m)
         m.addSeparator()
         self.action('tsmLsvProperty', 'Properties', self.edit_found, m)
+        self.action('tsmLsvGoTree', 'Locate in menu', self.goto_found, m)
 
     def eventFilter(self, obj, event) -> bool:
         if obj is self.txt_search and event.type() == QEvent.Type.FocusIn:
@@ -1123,7 +1510,11 @@ class MainWindow(QMainWindow):
         index = self.grid.indexAt(pos)
         if index.isValid():
             self.grid.selectRow(index.row())
-        if self.found_item() is not None:
+        item = self.found_item()
+        if item is not None:
+            cur = self.ctx.layout.root_dir
+            self.act_lsv_web_site.setEnabled(bool(item_info.official_web_site(item, cur)))
+            self.act_lsv_x_credits.setEnabled(item.is_launcher_software(cur))
             self.grid_menu.exec(self.grid.viewport().mapToGlobal(pos))
 
     # ------------------------------------------------------------------
@@ -1223,6 +1614,9 @@ class MainWindow(QMainWindow):
         self.tray.activated.connect(self.tray_activated)
         m = self.tray_menu = QMenu(self)
         self.action('tsmNotifyConfig', 'Configuration', self.do_show, m)
+        self.act_tray_check_upgrades = self.action(
+            'tsmNotifyCheckUpgrades', self.t('tsmCheckUpgrades', 'Check Upgrades'),
+            lambda: self.check_upgrades(manual=True), m)
         self.action('tsmNotifyGoWppSite', 'py-PortaPack Home',
                     lambda: self.ctx.shell.execute_explorer(self.options.wpp_home_page), m)
         m.addSeparator()
@@ -1233,6 +1627,8 @@ class MainWindow(QMainWindow):
         self.tray_recents = QMenu(self.t('tsmMRURecents', 'Recents'), m)
         self.tray_recents_action = m.addMenu(self.tray_recents)
         self.tray_mru_end = m.addSeparator()              # tsmEndMRUPlaceHolder
+        # Esci e' sempre l'ultima voce, con un solo separatore sopra (QMenu
+        # unisce i separatori vicini quando i Recenti sono nascosti).
         self.action('tsmNotifyExit', 'Exit', self.quit_app, m)
         self.tray_item_actions: list[QAction] = []
         self.tray_mru_actions: list[QAction] = []
@@ -1240,12 +1636,9 @@ class MainWindow(QMainWindow):
         # (ActivationReason.Context in tray_activated).
         self.tray_search = SearchPopup(lambda: self.root, self.ctx.mru.newest_first,
                                        self.icons.icon, self.execute_item,
-                                       self.t('TabPageSearch', 'Search'))
-        # Un clic sinistro si distingue dal doppio clic solo dopo l'intervallo
-        # del doppio clic di Windows: fino ad allora il menu aspetta.
-        self.tray_click_timer = QTimer(self)
-        self.tray_click_timer.setSingleShot(True)
-        self.tray_click_timer.timeout.connect(self.tray_left_click)
+                                       self.t('TabPageSearch', 'Search'),
+                                       exit_text=self.t('tsmNotifyExit', 'Exit'),
+                                       on_exit=self.quit_app)
 
     def change_tray_icon(self) -> None:
         """NotifyIconController.ChangeIcon: TrayIconPath o l'icona del menu."""
@@ -1347,22 +1740,33 @@ class MainWindow(QMainWindow):
     def tray_activated(self, reason) -> None:
         """2.0b1: clic sinistro il menu (ActionClickLeft, ora 2 come
         predefinito), doppio clic la configurazione, clic destro il menu di
-        ricerca."""
-        if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
-            self.tray_click_timer.stop()
+        ricerca.
+
+        2.0b2: il clic sinistro agisce subito (prima aspettava l'intervallo
+        del doppio clic di Windows per distinguerlo, con un ritardo visibile);
+        se poi arriva il doppio clic il menu appena aperto si chiude. Qt non
+        manda un secondo Trigger dopo il doppio clic.
+        Con SwapTrayClicks il sinistro apre la ricerca e il destro il menu."""
+        R = QSystemTrayIcon.ActivationReason
+        if reason == R.DoubleClick:
             self.tray_menu.hide()
+            self.tray_search.close()
             self.do_show()
-        elif reason == QSystemTrayIcon.ActivationReason.Trigger:
-            self.tray_click_pos = QCursor.pos()
-            self.tray_click_timer.start(QApplication.doubleClickInterval())
-        elif reason == QSystemTrayIcon.ActivationReason.Context:
-            self.tray_click_timer.stop()
+            return
+        if reason not in (R.Trigger, R.Context):
+            return
+        left = reason == R.Trigger
+        if left != self.options.swap_tray_clicks:
+            self.tray_search.close()
+            self.tray_left_click()
+        else:
+            self.tray_menu.hide()
             self.tray_search.open_at(QCursor.pos())
 
     def tray_left_click(self) -> None:
         action = self.options.action_click_left
         if action == ACTION_CLICK_SHOW_MENU:
-            self.tray_menu.popup(getattr(self, 'tray_click_pos', None) or QCursor.pos())
+            self.tray_menu.popup(QCursor.pos())
         elif action == ACTION_CLICK_SHOW_WINDOW:
             self.do_show()
 
@@ -1491,6 +1895,8 @@ class MainWindow(QMainWindow):
         self.save_layout()
         if getattr(self, 'hotkeys', None) is not None:
             self.hotkeys.unregister_all()       # frmMain_FormClosed
+        if getattr(self, 'shortcuts', None) is not None:
+            self.shortcuts.on_stop()            # ProcessShortCuts.OnStop
         self.ctx.shutdown()
         self.tray.hide()
         QApplication.quit()
@@ -1512,8 +1918,8 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, self.windowTitle(),
                                  self.lang.message('MSG_SAVE_ERROR', 'Save error') + '\n' + str(exc))
 
-    def warn(self, text: str) -> None:
-        QMessageBox.warning(self, self.windowTitle(), text)
+    def warn(self, text: str, title: str = '') -> None:
+        QMessageBox.warning(self, title or self.windowTitle(), text)
 
     def show_message(self, key: str, *args) -> None:
         defaults = {'MSG_UNABLE_START_APPLICATION': 'Unable to start {0}'}

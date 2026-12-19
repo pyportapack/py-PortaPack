@@ -65,8 +65,8 @@ chiavetta è lento). Sito: https://pyportapack.github.io/
 |---|---|---|
 | M1 | Modello dati: menu XML, opzioni INI, percorsi, backup | fatta |
 | M2 | Finestra principale (PySide6) | 1.0a1: albero, avvio, tray, recenti, ricerca, modifica, Proprietà, icone, Opzioni |
-| M3–M4 | Opzioni e integrazione con Windows | 1.0b1: HotKey globali, unità virtuali (subst), esecuzioni automatiche; mancano modalità esperto, associazioni e protocolli |
-| M5–M6 | Installazione software, release | in parte (Installa Software... dalla 1.0a1) |
+| M3–M4 | Opzioni e integrazione con Windows | 2.0b2: anche modalità esperto (X Expert, X Credits), collegamenti su Desktop e "Invia a", elevazione globale, autorun.inf; associazioni e protocolli sospesi |
+| M5–M6 | Installazione software, release | 2.0b2: procedura guidata dei portatili, esporta e rimuovi software, controllo aggiornamenti |
 
 Nel frattempo ogni programma si usa da solo: scarica il pacchetto da
 [SourceForge](https://sourceforge.net/projects/py-portapack/files/), estrailo e

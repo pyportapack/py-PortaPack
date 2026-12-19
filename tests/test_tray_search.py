@@ -15,6 +15,7 @@ except ImportError:                     # pragma: no cover
     QApplication = None
 
 from py_portapack.model import MenuItem, MenuNode
+from py_portapack.model.options import ACTION_CLICK_SHOW_MENU
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -98,14 +99,41 @@ class TestTrayClicks(unittest.TestCase):
         self.assertTrue(self.win.tray_search.isVisible())
         self.assertEqual(self.win.tray_search.search.text(), '')
 
-    def test_double_click_cancels_menu_and_shows_window(self):
+    def test_left_click_opens_menu_at_once_double_click_closes_it(self):
         shown = []
         self.win.do_show = lambda: shown.append(True)
+        self.win.options.action_click_left = ACTION_CLICK_SHOW_MENU
         self.win.tray_activated(QSystemTrayIcon.ActivationReason.Trigger)
-        self.assertTrue(self.win.tray_click_timer.isActive())
+        self.assertTrue(self.win.tray_menu.isVisible())          # senza attese
         self.win.tray_activated(QSystemTrayIcon.ActivationReason.DoubleClick)
-        self.assertFalse(self.win.tray_click_timer.isActive())
+        self.assertFalse(self.win.tray_menu.isVisible())
         self.assertEqual(shown, [True])
+
+    def test_swap_clicks(self):
+        self.win.options.action_click_left = ACTION_CLICK_SHOW_MENU
+        self.win.options.swap_tray_clicks = True
+        self.win.tray_activated(QSystemTrayIcon.ActivationReason.Trigger)
+        self.assertTrue(self.win.tray_search.isVisible())
+        self.assertFalse(self.win.tray_menu.isVisible())
+        self.win.tray_activated(QSystemTrayIcon.ActivationReason.Context)
+        self.assertFalse(self.win.tray_search.isVisible())
+        self.assertTrue(self.win.tray_menu.isVisible())
+        self.win.tray_menu.hide()
+
+    def test_exit_is_last_with_one_separator(self):
+        acts = [a for a in self.win.tray_menu.actions() if a.isVisible()]
+        self.assertEqual(acts[-1].objectName(), 'tsmNotifyExit')
+        self.assertTrue(acts[-2].isSeparator())
+        self.assertTrue(self.win.tray_menu.separatorsCollapsible())
+        popup = self.win.tray_search
+        popup.open_at(QPoint(100, 100))
+        self.assertTrue(popup.exit_button.isVisible())
+        self.assertTrue(popup.exit_separator.isVisible())
+        quit_calls = []
+        popup.on_exit = lambda: quit_calls.append(True)
+        popup.exit_button.click()
+        self.assertEqual(quit_calls, [True])
+        self.assertFalse(popup.isVisible())
 
     def test_search_runs_first_match(self):
         leaf = next(c for c in self.ctx.doc.root.walk() if isinstance(c, MenuItem))

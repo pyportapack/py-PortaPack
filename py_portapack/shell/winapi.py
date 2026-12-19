@@ -255,3 +255,12 @@ def disk_space(path: str) -> tuple[int, int]:
                                                    ctypes.byref(free)):
         return total.value, free.value
     return 0, 0
+
+
+DRIVE_REMOVABLE = 2
+
+
+def drive_type(path: str) -> int:
+    """GetDriveTypeW della radice del disco (DriveInfo.DriveType)."""
+    root = ntpath.splitdrive(net_get_full_path(path))[0] + '\\'
+    return int(ctypes.windll.kernel32.GetDriveTypeW(root))

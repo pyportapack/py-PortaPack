@@ -43,7 +43,8 @@ from .i18n import Language
 from .model.backup import make_backup
 from .model.menu_xml import MenuDocument, apply_legacy_settings, check_icons, load_menu, save_menu
 from .model.options import Options
-from .model.paths import (Layout, detect_layout, duplicate_wpp_folder_icons, initialize_environment,
+from .model.paths import (Layout, create_autorun_inf, detect_layout, duplicate_wpp_folder_icons,
+                          initialize_environment,
                           install_folder_icons, remove_files, retarget_icons)
 from .shell import winapi
 from .shell.launch import ItemShell
@@ -86,6 +87,9 @@ class AppContext:
         if self.options.active_autorun:
             # FEDELTA': ProcessStarter.OnStop parte anche nella seconda istanza.
             self.shell.autorun(self.doc.root, on_start=False)
+        # ElevatedOperations.Terminate: chiude la copia elevata di supporto.
+        if self.shell.elevated is not None:
+            self.shell.elevated.terminate()
         # MyApplication_Shutdown: SubstController.OnStop.
         from .shell import subst
         try:
@@ -107,6 +111,13 @@ def default_root() -> str:
     if getattr(sys, 'frozen', False):
         return os.path.dirname(os.path.abspath(sys.executable))
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def exe_name() -> str:
+    """Nome dell'exe del menu (per autorun.inf)."""
+    if getattr(sys, 'frozen', False):
+        return os.path.basename(sys.executable)
+    return 'py-PortaPack.exe'
 
 
 def folder_icons_source() -> str:
@@ -149,6 +160,12 @@ def build_context(root_dir: str, first_instance: bool = True, choose_template=No
     errors = initialize_environment(layout)
     errors += install_folder_icons(layout, folder_icons_source())
     options = Options(layout.menu_ini, root_dir)
+    # Globals.CreateAutoInf (solo su un disco rimovibile e con l'opzione attiva).
+    try:
+        removable = winapi.drive_type(root_dir) == winapi.DRIVE_REMOVABLE
+    except (AttributeError, OSError):    # pragma: no cover - fuori da Windows
+        removable = False
+    create_autorun_inf(root_dir, exe_name(), options.autorun_inf, removable)
     if not os.path.isfile(layout.menu_file):
         templates = layout.menu_templates()
         if templates and choose_template is not None:
@@ -178,11 +195,21 @@ def build_context(root_dir: str, first_instance: bool = True, choose_template=No
                               options.active_backup, options.backup_number)
     errors += cleanup_wpp_folder_icons(layout, doc, root_dir)
     shell = ItemShell(layout, options)
+    if sys.platform == 'win32':
+        from .shell import elevation
+        if not elevation.is_elevated():     # Globals.AppHaveElevatedPrivilege
+            shell.elevated = elevation.ElevatedOperations(
+                layout.menu_file, root_dir, notify=lambda key: shell.notify(key))
     mru = MruQueue(options.mru_number)
     return AppContext(layout, options, lang, doc, shell, mru, first_instance, errors, icons)
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    from .shell import elevation
+    if argv[:1] == [elevation.HELPER_ARG]:
+        # Copia elevata di supporto (RemoteOperations): niente interfaccia.
+        return elevation.helper_main(argv[1:])
     parser = argparse.ArgumentParser(prog='py-PortaPack')
     parser.add_argument('--root', help='cartella della suite (predefinita: quella del programma)')
     args = parser.parse_args(argv)

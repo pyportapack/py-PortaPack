@@ -12,6 +12,8 @@
 #  Larghezza: come il menu del clic sinistro, si allarga per i nomi lunghi fino
 #  al 20% della larghezza dello schermo (MAX_SCREEN_FRACTION); oltre, i nomi
 #  sono accorciati con "..." e il nome intero e' nel suggerimento.
+#
+#  2.0b2: in fondo, dopo un separatore, la voce Esci come nel menu completo.
 # ------------------------------------------------------------------------------
 """SearchPopup: il menu con casella di ricerca del clic destro sulla tray."""
 
@@ -21,8 +23,8 @@ from typing import Callable, Iterable
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QFontMetrics, QGuiApplication, QIcon, QKeyEvent
-from PySide6.QtWidgets import (QFrame, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QFrame, QLineEdit, QListWidget, QListWidgetItem, QSizePolicy,
+                               QToolButton, QVBoxLayout, QWidget)
 
 from ..model.menu import LeafType, MenuItem, MenuLeaf, MenuNode
 
@@ -106,7 +108,8 @@ class SearchPopup(QFrame):
                  recent_getter: Callable[[], Iterable[MenuLeaf]],
                  icon_for: Callable[[MenuLeaf], QIcon],
                  run: Callable[[MenuLeaf], None],
-                 placeholder: str = 'Search', parent: QWidget | None = None):
+                 placeholder: str = 'Search', parent: QWidget | None = None,
+                 exit_text: str = 'Exit', on_exit: Callable[[], None] | None = None):
         super().__init__(parent, Qt.WindowType.Popup)
         self.setObjectName('traySearchPopup')
         self.setFrameShape(QFrame.Shape.StyledPanel)
@@ -133,6 +136,21 @@ class SearchPopup(QFrame):
         self.list.itemClicked.connect(self._activated)
         box.addWidget(self.list)
         self.leaves: list[MenuLeaf] = []
+        self.on_exit = on_exit
+        self.exit_separator = QFrame(self)
+        self.exit_separator.setFrameShape(QFrame.Shape.HLine)
+        self.exit_separator.setFrameShadow(QFrame.Shadow.Sunken)
+        box.addWidget(self.exit_separator)
+        self.exit_button = QToolButton(self)
+        self.exit_button.setObjectName('tsmSearchExit')
+        self.exit_button.setText(exit_text)
+        self.exit_button.setAutoRaise(True)
+        self.exit_button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.exit_button.setStyleSheet('text-align: left; padding: 3px 6px;')
+        self.exit_button.clicked.connect(self._exit)
+        box.addWidget(self.exit_button)
+        self.exit_separator.setVisible(on_exit is not None)
+        self.exit_button.setVisible(on_exit is not None)
 
     # --------------------------------------------------------------
     def open_at(self, pos: QPoint) -> None:
@@ -173,6 +191,8 @@ class SearchPopup(QFrame):
         rows = min(self.list.count(), MAX_ROWS)
         row_h = max(self.list.sizeHintForRow(0), 18) if rows else 0
         height = self.search.sizeHint().height() + 12
+        if self.on_exit is not None:
+            height += self.exit_button.sizeHint().height() + 2 + 8
         if rows:
             height += rows * row_h + 2 * self.list.frameWidth() + 4
         self.setFixedSize(width, height)
@@ -206,6 +226,11 @@ class SearchPopup(QFrame):
             leaf = self.leaves[row]
             self.close()
             self.run(leaf)
+
+    def _exit(self) -> None:
+        self.close()
+        if self.on_exit is not None:
+            self.on_exit()
 
     def _activated(self, item: QListWidgetItem) -> None:
         self.list.setCurrentItem(item)
