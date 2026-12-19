@@ -50,6 +50,9 @@ class TestPackIni(unittest.TestCase):
         self.assertIn('py-RegShot', forge)
         self.assertEqual(packs['Forge'].portable, [])
         self.assertEqual(packs['Personal'].software, [])
+        # 2.0b3: ogni pack del repository ha la sua icona per la voce delle informazioni.
+        self.assertEqual(sorted(bp.PACK_ICONS), sorted(n.casefold() for n in packs))
+        self.assertEqual(bp.PACK_ICONS['personal'], 'rosa_pack_Personal.ico')
         self.assertEqual(packs['Personal'].portable, [])
         self.assertTrue(packs['Standard'].software)
         self.assertIn('Notepad++', [n for n, _, _ in packs['Essentials'].portable])
@@ -187,7 +190,7 @@ class TestBuild(unittest.TestCase):
         icons = 'py-PortaPack\\User\\py-portapack_launcher\\FolderIcons\\'
         self.assertEqual([c.icon_source_path for c in rest[1:]],
                          [icons + 'beige_O.ico', icons + 'rosso_R.ico',
-                          icons + 'oro.ico', icons + 'verde_B.ico'])
+                          icons + 'oro.ico', icons + 'viola_pack.ico'])
         self.assertEqual([(i.text, i.link) for i in rest[3].children][:2],
                          [('Root', '$ASuite'), ('Backups', 'py-PortaPack\\Backups')])
         self.assertEqual(rest[3].children[-1].link, 'py-PortaPack\\py-Drive')

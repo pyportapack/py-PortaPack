@@ -382,7 +382,7 @@ SUITE_LINKS = (
     ('Scarica altri programmi', 'https://sourceforge.net/projects/py-portapack/files/py-Software/'),
     ('Segnala bug', 'https://github.com/pyportapack/py-PortaPack/issues'),
 )
-# Icone delle 4 voci dopo il separatore (2.0b1, deciso il 18/12/2026): i 4
+# Icone delle voci dopo il separatore (2.0b1, deciso il 18/12/2026): i 4
 # colori non usati ne' dai componenti (azzurro, verde_O, arancio_B, rosso_D,
 # blu_S) ne' dai README e dal sito (ciano, grigio_E, magenta, argento, giallo,
 # bronzo). In wPP solo Download aveva un'icona, la 23.ico di FolderIcons.
@@ -390,18 +390,31 @@ SUITE_FOLDER_ICONS = {
     'documents': 'beige_O.ico',
     'downloads': 'rosso_R.ico',
     'folders': 'oro.ico',
-    'links': 'verde_B.ico',
 }
+# 2.0b3 (19/12/2026): la voce "py-PortaPack v<versione>" (informazioni e
+# aggiornamento del pack) ha l'icona del pack, con la lettera e un colore
+# ispirato al nome; viola_pack e' l'icona generale, per un pack senza la sua.
+PACK_ICONS = {
+    'personal': 'rosa_pack_Personal.ico',
+    'essentials': 'menta_pack_Essentials.ico',
+    'standard': 'kraft_pack_Standard.ico',
+    'giga': 'lime_pack_Giga.ico',
+    'forge': 'antracite_pack_Forge.ico',
+}
+PACK_ICON_DEFAULT = 'viola_pack.ico'
 
 
-def add_suite_folders(root: MenuNode, layout, version: str) -> None:
+def add_suite_folders(root: MenuNode, layout, version: str, pack_name: str = '') -> None:
     """Dopo i programmi, come in wpp_4.5.1 (winpenpack_it.xml): separatore,
     Documenti, Download, "Cartelle di py-PortaPack" e "py-PortaPack v<versione>"."""
     data = layout.data_name
 
     def icon(key: str) -> str:
-        return ntpath.join(data, 'User', layout.names.launcher_dir, 'FolderIcons',
-                           SUITE_FOLDER_ICONS[key])
+        if key == 'links':
+            name = PACK_ICONS.get(pack_name.casefold(), PACK_ICON_DEFAULT)
+        else:
+            name = SUITE_FOLDER_ICONS[key]
+        return ntpath.join(data, 'User', layout.names.launcher_dir, 'FolderIcons', name)
 
     def item(text: str, link: str, no_mru: bool = False) -> MenuItem:
         it = MenuItem(text)
@@ -516,7 +529,7 @@ def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
                         pack.autorun.get(name, 0)))
     if entries:
         root = build_menu(entries)
-        add_suite_folders(root, layout, pack.version)
+        add_suite_folders(root, layout, pack.version, pack.name)
         save_menu(root, layout.menu_file)
     # Senza programmi il menu resta da creare: al primo avvio chiede la lingua
     # e copia il modello, come l'originale.
