@@ -43,12 +43,14 @@ def write_ini(folder, text):
 class TestPackIni(unittest.TestCase):
     def test_repository_packs(self):
         packs = {p.name: p for p in bp.list_packs()}
-        self.assertEqual(sorted(packs), ['Essentials', 'Forge', 'Giga', 'Menu', 'Standard'])
+        self.assertEqual(sorted(packs), ['Essentials', 'Forge', 'Giga', 'Personal', 'Standard'])
         forge = [n for n, _ in packs['Forge'].software]
         self.assertIn('py-Python', forge)
-        self.assertEqual([n for n, _, _ in packs['Forge'].portable], ['Git', 'RegShot'])
-        self.assertEqual(packs['Menu'].software, [])
-        self.assertEqual(packs['Menu'].portable, [])
+        self.assertIn('py-Git', forge)
+        self.assertIn('py-RegShot', forge)
+        self.assertEqual(packs['Forge'].portable, [])
+        self.assertEqual(packs['Personal'].software, [])
+        self.assertEqual(packs['Personal'].portable, [])
         self.assertTrue(packs['Standard'].software)
         self.assertIn('Notepad++', [n for n, _, _ in packs['Essentials'].portable])
         # Standard: come wPP 4.5.1, con KeePassXC e Notepad++ ed EjectUSB.
@@ -74,9 +76,9 @@ class TestPackIni(unittest.TestCase):
         self.assertEqual([n for n, _, _ in packs['Giga'].portable],
                          ['KeePassXC', 'SumatraPDF', 'Notepad++'])
         self.assertEqual(packs['Giga'].autorun, {})
-        self.assertEqual(packs['Menu'].base_name, f'py-PortaPack_Menu_{bp.VERSION}_win64')
-        self.assertEqual(packs['Menu'].file_name(onedir=True),
-                         f'py-PortaPack_Menu_{bp.VERSION}_onedir_win64')
+        self.assertEqual(packs['Personal'].base_name, f'py-PortaPack_Personal_{bp.VERSION}_win64')
+        self.assertEqual(packs['Personal'].file_name(onedir=True),
+                         f'py-PortaPack_Personal_{bp.VERSION}_onedir_win64')
 
     def test_defaults_and_keys(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -380,8 +382,30 @@ class TestBuild(unittest.TestCase):
             zip_split.verify_split(last)
 
     def test_split_cli_options(self):
-        self.assertEqual(bp.main(['Menu', '--split', '--no-zip', '--out', self.out]), 1)
-        self.assertEqual(bp.main(['Menu', '--split', '0', '--out', self.out]), 1)
+        self.assertEqual(bp.main(['Personal', '--split', '--no-zip', '--out', self.out]), 1)
+        self.assertEqual(bp.main(['Personal', '--split', '0', '--out', self.out]), 1)
+
+    def test_menu_package_only_program(self):
+        for onedir in (False, True):
+            src = os.path.join(self.tmp.name, 'menu' + ('d' if onedir else ''))
+            os.makedirs(src)
+            exe = os.path.join(src, 'py-PortaPack.exe')
+            with open(exe, 'wb') as f:
+                f.write(b'MZ')
+            if onedir:
+                os.makedirs(os.path.join(src, 'py-PortaPack-runtime'))
+                with open(os.path.join(src, 'py-PortaPack-runtime', 'x.dll'), 'wb') as f:
+                    f.write(b'x')
+            self.assertEqual(bp.main(['--menu-package', '--menu', exe, '--out', self.out]), 0)
+            name = f'py-PortaPack_Menu_{bp.VERSION}{"_onedir" if onedir else ""}_win64'
+            with zipfile.ZipFile(os.path.join(self.out, name + '.zip')) as zf:
+                names = zf.namelist()
+            self.assertIn(f'{name}/py-PortaPack.exe', names)
+            self.assertTrue(any(n.startswith(f'{name}/ReadMe/') for n in names))
+            self.assertFalse(any(n.startswith(f'{name}/py-PortaPack/') for n in names))
+            self.assertEqual(onedir, f'{name}/py-PortaPack-runtime/x.dll' in names)
+        self.assertEqual(bp.main(['--menu-package', '--menu',
+                                  os.path.join(self.tmp.name, 'manca.exe'), '--out', self.out]), 1)
 
 
 class TestProjectDir(unittest.TestCase):

@@ -11,10 +11,18 @@ Uso (di solito tramite build_pack.bat):
 Ogni pack ha una cartella in packs\\ con il suo pack.ini (impostazioni di
 build, non distribuite), come i progetti di py-Software con build.ini:
 
-    packs\\Menu\\pack.ini        solo il menu e la struttura, senza programmi
+    packs\\Personal\\pack.ini    il menu e la struttura, senza programmi
     packs\\Essentials\\pack.ini  i programmi essenziali
     packs\\Standard\\pack.ini    i programmi di winPenPack 4.5.1
-    packs\\Giga\\pack.ini        predisposto (per ora uguale a Standard)
+    packs\\Giga\\pack.ini        Standard con altri programmi
+    packs\\Forge\\pack.ini       gli strumenti per creare i py-Software
+
+Il pacchetto del solo menu (dalla 2.0b3, senza struttura delle cartelle) non
+e' un pack: si crea con --menu-package:
+
+    py-PortaPack_Menu_<Version>[_onedir]_win64.zip
+        py-PortaPack.exe (e py-PortaPack-runtime\\ con la build onedir)
+        ReadMe\\
 
 pack.ini:
 
@@ -71,6 +79,7 @@ direttamente Bin\\<Nome>\\<exe>.
 
 Opzioni:
   --list           elenca i pack di packs\\ ed esce
+  --menu-package   crea il pacchetto del solo menu (senza pack)
   --packages DIR   cartella con i pacchetti (sottocartelle py-<Nome>\\ ammesse)
   --menu FILE      py-PortaPack.exe da mettere nel pack (predefinito
                    py-PortaPack\\build\\onefile\\py-PortaPack.exe del progetto,
@@ -532,6 +541,40 @@ def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
     return zip_path
 
 
+def build_menu_package(out_dir: str, menu_exe: str, version: str = VERSION,
+                       make_zip: bool = True) -> str:
+    """Pacchetto del solo menu (2.0b3): py-PortaPack.exe (con il runtime della
+    build onedir) e ReadMe\\, senza la struttura delle cartelle, che e' nel pack
+    Personal. Il menu la crea comunque al primo avvio."""
+    if not menu_exe or not os.path.isfile(menu_exe):
+        raise PackError(f'{menu_exe or MENU_EXE}: menu non trovato (usa --menu)')
+    runtime = os.path.join(os.path.dirname(os.path.abspath(menu_exe)), MENU_RUNTIME)
+    onedir = os.path.isdir(runtime)
+    variant = '_onedir' if onedir else ''
+    target = os.path.join(out_dir, f'py-PortaPack_Menu_{version}{variant}_win64')
+    if os.path.exists(target):
+        shutil.rmtree(target)
+    os.makedirs(target)
+    shutil.copy2(menu_exe, os.path.join(target, MENU_EXE))
+    if onedir:
+        shutil.copytree(runtime, os.path.join(target, MENU_RUNTIME))
+    readme = Pack.__new__(Pack)
+    readme.version = version
+    copy_readme(readme, target)
+    if not make_zip:
+        return target
+    zip_path = target + '.zip'
+    if os.path.exists(zip_path):
+        os.remove(zip_path)
+    with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for folder, dirs, files in os.walk(target):
+            dirs.sort()
+            for f in sorted(files):
+                path = os.path.join(folder, f)
+                zf.write(path, os.path.relpath(path, out_dir))
+    return zip_path
+
+
 def _check_volumes(volumes: list[str], log=print) -> str:
     """Rilegge i volumi appena scritti e li elenca; restituisce il .zip."""
     try:
@@ -566,6 +609,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog='build_pack', description=__doc__.split('\n\n')[0])
     ap.add_argument('pack', nargs='?', help='nome del pack, cartella o pack.ini')
     ap.add_argument('--list', action='store_true')
+    ap.add_argument('--menu-package', action='store_true')
     ap.add_argument('--packages')
     ap.add_argument('--menu')
     ap.add_argument('--skip-missing', action='store_true')
@@ -580,12 +624,19 @@ def main(argv: list[str] | None = None) -> int:
         if args.split is not None and args.split <= 0:
             raise PackError('--split: la dimensione deve essere positiva')
         split = int(args.split * MIB) if args.split is not None else None
-        if args.list or not args.pack:
+        if args.list or not (args.pack or args.menu_package):
             for p in list_packs():
                 print(f'{p.name:<10} {len(p.software):>3} programmi  {p.description}')
             return 0 if args.list else 1
-        pack = find_pack(args.pack)
         menu = args.menu
+        if args.menu_package:
+            if menu is None:
+                menu = default_menu_exe()
+            result = build_menu_package(os.path.abspath(args.out or default_out_dir()),
+                                        menu, make_zip=not args.no_zip)
+            print(f'Creato {result}')
+            return 0
+        pack = find_pack(args.pack)
         if menu is None:
             default = default_menu_exe()
             menu = default if os.path.isfile(default) else None
