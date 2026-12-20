@@ -1,8 +1,8 @@
 # Informazioni di versione dell'eseguibile (formato PyInstaller --version-file)
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 0, 0, 0),
-    prodvers=(1, 0, 0, 0),
+    filevers=(2, 0, 0, 0),
+    prodvers=(2, 0, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -15,12 +15,12 @@ VSVersionInfo(
       StringTable('041004B0', [
         StringStruct('CompanyName', 'py-PortaPack'),
         StringStruct('FileDescription', 'py-PortaPack Menu - Your portable software suite, powered by Python'),
-        StringStruct('FileVersion', '1.0'),
+        StringStruct('FileVersion', '2.0'),
         StringStruct('InternalName', 'py-PortaPack'),
         StringStruct('LegalCopyright', 'GNU General Public License v3 or later - original winPenPack Net Menu (c) 2005-2018 Danilo Leggieri and winPenPack Development Team'),
         StringStruct('OriginalFilename', 'py-PortaPack.exe'),
         StringStruct('ProductName', 'py-PortaPack'),
-        StringStruct('ProductVersion', '1.0'),
+        StringStruct('ProductVersion', '2.0'),
         StringStruct('Comments', 'Vibe coded Python clone, distributed as bytecode (PyInstaller).'),
       ])
     ]),

@@ -95,6 +95,9 @@ class ItemShell:
         self.notify = notify or (lambda key, *args: None)
         self.executed = executed or (lambda leaf: None)
         self.os_major = _os_major() if os_major is None else os_major
+        # ElevatedOperations.Istance (elevazione globale, shell/elevation.py):
+        # None = ogni avvio come amministratore chiede il suo UAC.
+        self.elevated = None
 
     @property
     def current_dir(self) -> str:
@@ -172,7 +175,10 @@ class ItemShell:
     # ------------------------------------------------------------------
     def run(self, file: str, parameters: str, work_dir: str,
             window_state: int = WindowState.NORMAL, as_admin: bool = False) -> bool:
-        """ItemShell.ExecuteProcess (l'elevazione passa da ShellExecute "runas")."""
+        """ItemShell.ExecuteProcess: come amministratore passa dalla copia
+        elevata del menu (ElevatedOperations), altrimenti ShellExecute."""
+        if as_admin and self.elevated is not None:
+            return self.elevated.execute_process(file, parameters, work_dir, int(window_state))
         return self.executor(file, parameters, work_dir, int(window_state), as_admin)
 
     def _with_program(self, program: str, file: str, work_dir, ws, admin) -> bool:
@@ -243,11 +249,16 @@ class ItemShell:
     def open_program_folder(self, item: MenuItem) -> bool:
         """ItemShell.OpenProgramFolder.
 
-        Per i launcher l'originale apre la cartella del programma vero
-        (XRealExePath, letto dall'INI del launcher): arriva con la gestione
-        dei launcher (M3); per ora si apre la cartella del collegamento.
+        Per i launcher si apre la cartella del programma vero (XRealExePath:
+        [FileToRun] PathToExe dell'INI con $Bin$, $Lib$ e le chiavi di
+        [Setup]); se l'INI manca o non ha PathToExe, quella del launcher.
         """
-        folder = ntpath.dirname(item.link_absolute(self.current_dir))
+        real = ''
+        if item.is_launcher_software(self.current_dir):
+            from ..model.item_info import x_real_exe_path
+            real = x_real_exe_path(item, self.current_dir, self.layout.bin_dir,
+                                   self.layout.lib_dir)
+        folder = ntpath.dirname(real or item.link_absolute(self.current_dir))
         if os.path.isdir(folder):
             return self.run(folder, '', '')
         raise ShellError('MSG_FOLDER_NOT_EXIST')

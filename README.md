@@ -55,18 +55,18 @@ clone of the winPenPack menu (winPenPack Net Menu).*
 
 py-PortaPack Menu è il clone Python del menu di winPenPack: lo stesso menu ad
 albero, con icona nella tray, per cercare e avviare i programmi portatili. La
-**1.0** è la prima versione stabile, con i pack Essentials, Standard e Giga: si scarica da
+**2.0** è la versione stabile attuale, con i pack Personal, Essentials, Standard, Giga e Forge: si scarica da
 [SourceForge](https://sourceforge.net/projects/py-portapack/files/py-PortaPack/)
 o dalle [release di GitHub](https://github.com/pyportapack/py-PortaPack/releases)
-(`py-PortaPack_Menu_1.0_win64.zip`, oppure `_onedir_` se l'avvio dalla
-chiavetta è lento). Sito: https://pyportapack.github.io/
+(`py-PortaPack_Menu_2.0_win64.zip`, oppure `_onedir_` se l'avvio dalla
+chiavetta è lento); i pack sono in `py-PortaPack/<Pack>/2.0/`. Sito: https://pyportapack.github.io/
 
 | Fase | Contenuto | Stato |
 |---|---|---|
 | M1 | Modello dati: menu XML, opzioni INI, percorsi, backup | fatta |
 | M2 | Finestra principale (PySide6) | 1.0a1: albero, avvio, tray, recenti, ricerca, modifica, Proprietà, icone, Opzioni |
-| M3–M4 | Opzioni e integrazione con Windows | 1.0b1: HotKey globali, unità virtuali (subst), esecuzioni automatiche; mancano modalità esperto, associazioni e protocolli |
-| M5–M6 | Installazione software, release | in parte (Installa Software... dalla 1.0a1) |
+| M3–M4 | Opzioni e integrazione con Windows | 2.0b2: anche modalità esperto (X Expert, X Credits), collegamenti su Desktop e "Invia a", elevazione globale, autorun.inf; associazioni e protocolli sospesi |
+| M5–M6 | Installazione software, release | 2.0b2: procedura guidata dei portatili, esporta e rimuovi software, controllo aggiornamenti |
 
 Nel frattempo ogni programma si usa da solo: scarica il pacchetto da
 [SourceForge](https://sourceforge.net/projects/py-portapack/files/), estrailo e
@@ -77,10 +77,10 @@ avvia `py-<Nome>.exe`.
 | Cartella | Cosa contiene |
 |---|---|
 | `py_portapack/` | il menu: `model/` (menu XML, opzioni INI, percorsi, backup, ricerca; solo libreria standard), `shell/` (avvio dei programmi, recenti), `ui/` (finestra e tray, PySide6), `i18n.py` e `lang/` (le 4 lingue originali) |
-| `packs/` | i pack della suite: [`build_pack.bat`](packs/README.md), una cartella con `pack.ini` per ogni pack (Menu, Essentials, Standard, Giga) e `ReadMe/`, le note messe accanto al menu |
+| `packs/` | i pack della suite: [`build_pack.bat`](packs/README.md), una cartella con `pack.ini` per ogni pack (Personal, Essentials, Standard, Giga, Forge) e `ReadMe/`, le note messe accanto al menu |
 | `sourceforge/` | `README.md` della cartella principale dei file su SourceForge e `description.md`, i testi da incollare nella descrizione del progetto |
 | `tests/` | test automatici (`python -m unittest`) |
-| `icon/`, `alternative-icons/` | icona del progetto (azzurro_py-PortaPack) e icone alternative |
+| `icon/`, `alternative-icons/` | icona del progetto (azzurro_py-PortaPack) e icone alternative; `viola_pack` è l'icona generale dei pack e ogni pack ha la sua, con la lettera e un colore ispirato al nome (`rosa_pack_Personal`, `menta_pack_Essentials`, `kraft_pack_Standard`, `lime_pack_Giga`, `antracite_pack_Forge`), per sito, documentazione, `autorun.inf` e la voce delle informazioni del pack nel menu |
 
 Compatibilità con winPenPack: stessi formati di file dell'originale (il menu
 XML viene riscritto identico byte per byte); accanto all'exe si usa
@@ -102,13 +102,17 @@ Senza `--root` la suite è la cartella del repository (dove si crea
 `py-PortaPack\`, esclusa da git). Senza PySide6 i test dell'interfaccia vengono
 saltati.
 
-Altri comandi:
+Altri comandi. Le build stanno fuori dal repository, nella cartella del
+progetto `N:\py-PortaPack Project` (o in quella della variabile d'ambiente
+`PYPORTAPACK_PROJECT`), divisa come su SourceForge (`py-Launch\`,
+`py-MultiPack\`, `py-PortaPack\`, `py-Software\py-<Nome>\`); se la cartella non
+c'è si usa `dist\` del repository.
 
 | Comando | Risultato |
 |---|---|
-| `build.bat [onefile\|onedir]` | `dist\onefile\py-PortaPack.exe` e/o `dist\onedir\` (exe + `py-PortaPack-runtime\`): senza argomento tutte e due, da confrontare |
-| `packs\build_pack.bat <Pack>` | il pack in `dist\packs\` (vedi [packs/README.md](packs/README.md)) |
-| `python tools\make_update.py` | `dist\update\update.xml.zip`, la lista degli aggiornamenti con l'ultima revisione di ogni pacchetto di py-Software su SourceForge, da caricare in `py-Software/` |
+| `build.bat [onefile\|onedir]` | `py-PortaPack\build\onefile\py-PortaPack.exe` e/o `py-PortaPack\build\onedir\` del progetto (exe + `py-PortaPack-runtime\`; senza progetto `dist\onefile`, `dist\onedir`): senza argomento tutte e due, da confrontare |
+| `packs\build_pack.bat <Pack>` | il pack in `py-PortaPack\` del progetto (senza progetto `dist\packs\`; vedi [packs/README.md](packs/README.md)) |
+| `python tools\make_update.py` | `py-PortaPack\update\update.xml.zip` del progetto (senza progetto `dist\update\`), la lista degli aggiornamenti con l'ultima revisione di ogni pacchetto di py-Software su SourceForge, da caricare in `py-Software/` |
 
 ### Dove si trova cosa
 
@@ -135,14 +139,14 @@ feat. Claude Code.
 
 py-PortaPack Menu is the Python clone of the winPenPack menu: the same tree
 menu, with a tray icon, to search and start the portable programs.
-**1.0** is the first stable release, with the Essentials, Standard and Giga packs: the data
+**2.0** is the current stable release, with the Personal, Essentials, Standard, Giga and Forge packs: the data
 model (M1) is done, the main window (M2) has the tree, launching, tray, recent
 items, search, editing, properties, icons and the Options window, and global
 HotKeys, virtual drives (subst) and automatic runs now work. Download it from
 [SourceForge](https://sourceforge.net/projects/py-portapack/files/py-PortaPack/)
 or the [GitHub releases](https://github.com/pyportapack/py-PortaPack/releases)
-(`py-PortaPack_Menu_1.0_win64.zip`, or `_onedir_` if starting from the USB
-stick is slow). Site: https://pyportapack.github.io/
+(`py-PortaPack_Menu_2.0_win64.zip`, or `_onedir_` if starting from the USB
+stick is slow); the packs are in `py-PortaPack/<Pack>/2.0/`. Site: https://pyportapack.github.io/
 
 In the meantime each program can be used on its own: download the package
 from [SourceForge](https://sourceforge.net/projects/py-portapack/files/),
@@ -153,10 +157,10 @@ extract it and run `py-<Name>.exe`.
 | Folder | Contents |
 |---|---|
 | `py_portapack/` | the menu: `model/` (menu XML, INI options, paths, backups, search; standard library only), `shell/` (launching, recent items), `ui/` (window and tray, PySide6), `i18n.py` and `lang/` (the 4 original languages) |
-| `packs/` | the suite packs: [`build_pack.bat`](packs/README.md), one folder with a `pack.ini` per pack (Menu, Essentials, Standard, Giga) and `ReadMe/`, the notes placed next to the menu |
+| `packs/` | the suite packs: [`build_pack.bat`](packs/README.md), one folder with a `pack.ini` per pack (Personal, Essentials, Standard, Giga, Forge) and `ReadMe/`, the notes placed next to the menu |
 | `sourceforge/` | the `README.md` of the SourceForge files root and `description.md`, the texts to paste into the project description |
 | `tests/` | automated tests (`python -m unittest`) |
-| `icon/`, `alternative-icons/` | project icon (azzurro_py-PortaPack) and alternative icons |
+| `icon/`, `alternative-icons/` | project icon (azzurro_py-PortaPack) and alternative icons; `viola_pack` is the general pack icon and each pack has its own, with its letter and a colour inspired by its name (`rosa_pack_Personal`, `menta_pack_Essentials`, `kraft_pack_Standard`, `lime_pack_Giga`, `antracite_pack_Forge`), for the site, the documentation, `autorun.inf` and the pack info entry of the menu |
 
 winPenPack compatibility: same file formats as the original (the menu XML is
 written back byte for byte); next to the executable `py-PortaPack\` is used if
@@ -177,10 +181,15 @@ python -m venv .venv
 Without `--root` the suite is the repository folder (where `py-PortaPack\` is
 created, ignored by git). Without PySide6 the user interface tests are skipped.
 
-Other commands: `build.bat [onefile|onedir]` builds `dist\onefile\py-PortaPack.exe`
-and/or `dist\onedir\` (both by default, to compare); `packs\build_pack.bat <Pack>`
-builds a pack in `dist\packs\`; `python tools\make_update.py` writes
-`dist\update\update.xml.zip`, the update list with the latest revision of each
+Other commands. Builds live outside the repository, in the project folder
+`N:\py-PortaPack Project` (or the one in the `PYPORTAPACK_PROJECT` environment
+variable), laid out like SourceForge (`py-Launch\`, `py-MultiPack\`,
+`py-PortaPack\`, `py-Software\py-<Name>\`); without it the repository `dist\`
+is used. `build.bat [onefile|onedir]` builds
+`py-PortaPack\build\onefile\py-PortaPack.exe` and/or `py-PortaPack\build\onedir\`
+(both by default, to compare); `packs\build_pack.bat <Pack>` builds a pack in
+`py-PortaPack\`; `python tools\make_update.py` writes
+`py-PortaPack\update\update.xml.zip`, the update list with the latest revision of each
 py-Software package on SourceForge, to upload to `py-Software/`.
 
 ### Where to find what

@@ -613,3 +613,41 @@ def launcher_base_name(file_name: str) -> str | None:
         if stem.lower().startswith(prefix.lower()) and len(stem) > len(prefix):
             return stem[len(prefix):]
     return None
+
+
+AUTORUN_INF = 'autorun.inf'
+AUTORUN_LABEL = 'py-PortaPack'
+
+
+def create_autorun_inf(root_dir: str, exe_name: str, enabled: bool,
+                       removable: bool) -> str | None:
+    """Globals.CreateAutoInf: autorun.inf nella radice della chiavetta.
+
+    Solo se l'opzione e' attiva e il menu sta su un disco rimovibile; se c'e'
+    una cartella "autorun.inf" la si toglie (se vuota) e un file esistente non
+    si tocca, come l'originale. Differenza voluta (PIANO §4, 10/12/2026): si
+    scrivono solo icon= e label=, senza open= e action= che da Windows 7
+    vengono ignorati e che alcuni antivirus segnalano. Gli errori sono
+    ignorati come nell'originale. Restituisce il file scritto, o None.
+    """
+    if not (enabled and removable):
+        return None
+    root_dir = net_get_full_path(root_dir)
+    drive = ntpath.splitdrive(root_dir)[0]
+    if not drive:
+        return None
+    target = drive + '\\' + AUTORUN_INF
+    try:
+        if os.path.isdir(target):
+            os.rmdir(target)
+        if os.path.exists(target):
+            return None
+        exe = ntpath.join(root_dir, exe_name)
+        icon = exe[len(drive) + 1:]
+        with open(target, 'w', encoding='mbcs', errors='replace', newline='\r\n') as f:
+            f.write('[autorun]\n')
+            f.write(f'icon={icon},0\n')
+            f.write(f'label={AUTORUN_LABEL}\n')
+        return target
+    except OSError:
+        return None

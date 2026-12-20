@@ -270,6 +270,8 @@ class OptionsDialog(QDialog):
                                                   'No action;Show window;Show menu'))
         g.addWidget(lbl, 1, 0)
         g.addWidget(self.cmbLeftClick, 1, 1)
+        g.addWidget(self._check('chkSwapTrayClicks',
+                                'Swap left and right click (left search, right menu)'), 2, 0, 1, 2)
         self.picTrayIcon = QLabel()
         self.picTrayIcon.setObjectName('picTrayIcon')
         self.picTrayIcon.setFixedSize(36, 36)
@@ -279,7 +281,7 @@ class OptionsDialog(QDialog):
         row.addWidget(self._button('btnOpenIcon', 'Choose icon', self.open_icon))
         row.addWidget(self._button('btnResetIcon', 'Reset icon', self.reset_icon))
         row.addStretch(1)
-        g.addLayout(row, 2, 0, 1, 2)
+        g.addLayout(row, 3, 0, 1, 2)
         return self._page(url, web, cul, tray)
 
     def _tab_drives(self) -> QWidget:
@@ -368,6 +370,7 @@ class OptionsDialog(QDialog):
         self.chkActiveTrayIcon.setChecked(o.active_tray_icon)
         self.cmbLeftClick.setCurrentIndex(max(0, min(self.cmbLeftClick.count() - 1,
                                                      o.action_click_left)))
+        self.chkSwapTrayClicks.setChecked(o.swap_tray_clicks)
         self.change_icon()
         self.txtwppHomePage.setText(o.wpp_home_page)
         self.txtDownloadURL.setText(o.download_url)
@@ -410,6 +413,7 @@ class OptionsDialog(QDialog):
         o.automatic_search = self.chkAutomaticSearch.isChecked()
         o.automatic_search_min_character = self.trkSearchCharNumber.value()
         o.action_click_left = self.cmbLeftClick.currentIndex()
+        o.swap_tray_clicks = self.chkSwapTrayClicks.isChecked()
         o.active_tray_icon = self.chkActiveTrayIcon.isChecked()
         o.tray_icon_path = self.tray_icon
         o.wpp_home_page = self.txtwppHomePage.text()

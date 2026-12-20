@@ -31,6 +31,7 @@ import os
 
 from .inifile import IniFile
 from .menu import LinkType, MenuItem
+from .paths import relative_to_absolute
 
 SECTION_VERSION = 'Version'
 KEY_SOFT_VERSION = 'Soft.Version'
@@ -113,3 +114,99 @@ def set_wpp_url(item: MenuItem, current_dir: str, upgrades_ini: str, value: str,
     else:
         _set(item, current_dir, item.config_file_name(current_dir),
              SECTION_VERSION, KEY_WPP_URL, value, **kw)
+
+
+# ------------------------------------------------------------------------------
+# Dati del launcher (MenuItem.XAuthor ... XWriteLog, XFiles, XRealExePath).
+# Valgono solo per i launcher (py-*.exe in py-Drive\, X-*.exe in XDrive\):
+# per le altre voci sono vuoti, come nell'originale.
+# ------------------------------------------------------------------------------
+SECTION_OPTIONS = 'Options'
+SECTION_SETUP = 'Setup'
+SECTION_FILE_TO_RUN = 'FileToRun'
+
+
+def _launcher_get(item: MenuItem, current_dir: str, section: str, key: str,
+                  default: str = '') -> str:
+    if not item.is_launcher_software(current_dir):
+        return ''
+    value = _get(item, current_dir, item.config_file_name(current_dir), section, key)
+    return value if value else default
+
+
+def x_author(item: MenuItem, current_dir: str) -> str:
+    return _launcher_get(item, current_dir, SECTION_VERSION, 'Ini Author')
+
+
+def x_revision(item: MenuItem, current_dir: str) -> str:
+    return _launcher_get(item, current_dir, SECTION_VERSION, 'Ini Revision')
+
+
+def x_revision_author(item: MenuItem, current_dir: str) -> str:
+    return _launcher_get(item, current_dir, SECTION_VERSION, 'Ini Rev.Author')
+
+
+def x_ini_date(item: MenuItem, current_dir: str) -> str:
+    return _launcher_get(item, current_dir, SECTION_VERSION, 'Ini Date')
+
+
+def x_launcher_version(item: MenuItem, current_dir: str) -> str:
+    return _launcher_get(item, current_dir, SECTION_VERSION, 'Launcher')
+
+
+def x_app_name(item: MenuItem, current_dir: str) -> str:
+    """XFiles.AppName: [Setup] AppName dell'INI del launcher."""
+    return _launcher_get(item, current_dir, SECTION_SETUP, 'AppName')
+
+
+def x_write_log(item: MenuItem, current_dir: str) -> bool:
+    return _launcher_get(item, current_dir, SECTION_OPTIONS, 'WriteLog',
+                         'false').lower() == 'true'
+
+
+def set_x_write_log(item: MenuItem, current_dir: str, value: bool) -> None:
+    """XWriteLog: scrive [Options] WriteLog solo se l'INI del launcher esiste."""
+    if not item.is_launcher_software(current_dir):
+        return
+    ini = item.config_file_name(current_dir)
+    if os.path.isfile(ini):
+        IniFile(ini).set_key(SECTION_OPTIONS, 'WriteLog', 'true' if value else 'false')
+
+
+def x_log_file(item: MenuItem, current_dir: str) -> str:
+    """tsmEditXLog: lo stesso nome dell'INI con estensione .log."""
+    ini = item.config_file_name(current_dir)
+    return ini.rsplit('.', 1)[0] + '.log'
+
+
+def x_real_exe_path(item: MenuItem, current_dir: str, bin_dir: str, lib_dir: str) -> str:
+    """MenuItem.XRealExePath: [FileToRun] PathToExe con $Bin$, $Lib$ e le chiavi
+    di [Setup] sostituite (senza distinguere maiuscole e minuscole, come
+    l'originale che porta tutto in minuscolo; qui si conservano le maiuscole).
+
+    Vuoto se la voce non e' un launcher o l'INI non c'e'.
+    """
+    if not item.is_launcher_software(current_dir):
+        return ''
+    ini_name = item.config_file_name(current_dir)
+    if not os.path.isfile(ini_name):
+        return ''
+    ini = IniFile(ini_name)
+    path = ini.key(SECTION_FILE_TO_RUN, 'PathToExe')
+    if not path:
+        return ''
+    repl = {'$bin$': bin_dir.rstrip('\\'), '$lib$': lib_dir.rstrip('\\')}
+    for key in ini.get_keys(SECTION_SETUP):
+        repl.setdefault('$' + key.lower() + '$', ini.key(SECTION_SETUP, key))
+    low = path.lower()
+    out, i = [], 0
+    while i < len(path):
+        for macro, value in repl.items():
+            if low.startswith(macro, i):
+                out.append(value)
+                i += len(macro)
+                break
+        else:
+            out.append(path[i])
+            i += 1
+    return relative_to_absolute(''.join(out), current_dir)

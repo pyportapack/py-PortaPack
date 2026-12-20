@@ -4,8 +4,12 @@ rem  py-PortaPack - compilazione del menu py-PortaPack.exe (bytecode, PyInstalle
 rem
 rem  Uso:
 rem    build.bat            tutte e due le forme (da confrontare, PIANO 8.5)
-rem    build.bat onefile    dist\onefile\py-PortaPack.exe (un solo file)
-rem    build.bat onedir     dist\onedir\py-PortaPack.exe + py-PortaPack-runtime\
+rem    build.bat onefile    <uscita>\onefile\py-PortaPack.exe (un solo file)
+rem    build.bat onedir     <uscita>\onedir\py-PortaPack.exe + py-PortaPack-runtime\
+rem
+rem  <uscita>: py-PortaPack\build della cartella del progetto, fuori dal
+rem  repository (N:\py-PortaPack Project o la variabile PYPORTAPACK_PROJECT),
+rem  se esiste; altrimenti dist del repository.
 rem
 rem  Requisiti: Windows 10 o 11 a 64 bit e Python 3.14 a 64 bit (launcher "py"
 rem  di python.org).
@@ -33,6 +37,14 @@ if not "%BITS%"=="64" (
     exit /b 1
 )
 
+set "PROJECT=N:\py-PortaPack Project"
+if defined PYPORTAPACK_PROJECT set "PROJECT=%PYPORTAPACK_PROJECT%"
+set "OUT=%CD%\dist"
+set "WORK=%CD%\build"
+if exist "%PROJECT%\" set "OUT=%PROJECT%\py-PortaPack\build"
+rem File di lavoro di PyInstaller anche loro nel progetto (20/12/2026).
+if exist "%PROJECT%\" set "WORK=%PROJECT%\py-PortaPack\work"
+
 set "VENV=.venv-build"
 if not exist "%VENV%\Scripts\python.exe" (
     %PY% -m venv "%VENV%" || exit /b 1
@@ -56,27 +68,27 @@ set COMMON=--noconfirm --clean --windowed --noupx --name py-PortaPack ^
  --add-data "%CD%\py_portapack\templates;py_portapack\templates" ^
  --add-data "%CD%\alternative-icons\*.ico;py_portapack\resources\FolderIcons" ^
  --exclude-module tkinter ^
- --workpath "%CD%\build" --specpath "%CD%\build"
+ --workpath "%WORK%" --specpath "%WORK%"
 
 if /i not "%MODE%"=="onedir" (
     echo.
     echo Compilazione onefile...
     "%VENV%\Scripts\python.exe" -m PyInstaller %COMMON% --onefile ^
-        --distpath "%CD%\dist\onefile" pyportapack.py || exit /b 1
+        --distpath "%OUT%\onefile" pyportapack.py || exit /b 1
 )
 if /i not "%MODE%"=="onefile" (
     echo.
     echo Compilazione onedir...
     "%VENV%\Scripts\python.exe" -m PyInstaller %COMMON% --onedir ^
         --contents-directory "py-PortaPack-runtime" ^
-        --distpath "%CD%\dist\onedir-build" pyportapack.py || exit /b 1
-    rem PyInstaller crea dist\onedir-build\py-PortaPack\: l'exe va accanto a
+        --distpath "%OUT%\onedir-build" pyportapack.py || exit /b 1
+    rem PyInstaller crea onedir-build\py-PortaPack\: l'exe va accanto a
     rem py-PortaPack\ (la cartella della suite), quindi si sposta tutto su.
-    if exist "%CD%\dist\onedir" rmdir /s /q "%CD%\dist\onedir"
-    move "%CD%\dist\onedir-build\py-PortaPack" "%CD%\dist\onedir" >nul || exit /b 1
-    rmdir /s /q "%CD%\dist\onedir-build"
+    if exist "%OUT%\onedir" rmdir /s /q "%OUT%\onedir"
+    move "%OUT%\onedir-build\py-PortaPack" "%OUT%\onedir" >nul || exit /b 1
+    rmdir /s /q "%OUT%\onedir-build"
 )
 
 echo.
-echo Fatto: dist\onefile e/o dist\onedir
+echo Fatto: %OUT%\onefile e/o %OUT%\onedir
 endlocal

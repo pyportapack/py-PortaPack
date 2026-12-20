@@ -321,9 +321,21 @@ class Options:
         self._set_bool(SECTION_SETTINGS, 'ActiveTrayIcon', value)
 
     @property
+    def swap_tray_clicks(self) -> bool:
+        """SwapTrayClicks (2.0b2, non c'e' nell'originale): Yes scambia i clic
+        sull'icona della tray, il sinistro apre la ricerca e il destro fa
+        l'azione di ActionClickLeft. Predefinito No."""
+        return self._get_bool(SECTION_SETTINGS, 'SwapTrayClicks', False)
+
+    @swap_tray_clicks.setter
+    def swap_tray_clicks(self, value: bool):
+        self._set_bool(SECTION_SETTINGS, 'SwapTrayClicks', value)
+
+    @property
     def action_click_left(self) -> int:
-        """ActionClickLeft: 0 nessuna azione, 1 mostra la finestra, 2 mostra il menu."""
-        return self.ini.key_int(SECTION_SETTINGS, 'ActionClickLeft', 0)
+        """ActionClickLeft: 0 nessuna azione, 1 mostra la finestra, 2 mostra il menu.
+        Predefinito 2 dalla 2.0b1 (nell'originale 0): il clic sinistro apre il menu."""
+        return self.ini.key_int(SECTION_SETTINGS, 'ActionClickLeft', ACTION_CLICK_SHOW_MENU)
 
     @action_click_left.setter
     def action_click_left(self, value: int):

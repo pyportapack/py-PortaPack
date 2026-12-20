@@ -67,6 +67,77 @@ The same menu comes in two forms:
 ------------
 
 ------
+2.0
+------
+[Mod]
+Stable release: it gathers the 2.0b1-2.0b4 changes below.
+There are five packs (Personal, Essentials, Standard, Giga, Forge), each with
+its own icon, downloaded from SourceForge in py-PortaPack/<Pack>/2.0/.
+In the packs Notepad++ is py-Notepad++, with its settings in User.
+
+------
+2.0b4
+------
+[Mod]
+The two tray icon menus always have the same width, 20% of the screen,
+including the full menu and its submenus.
+Exit is no longer the button at the bottom of the menus but a power button,
+as on remote controls, at the top right (next to the box in the search
+menu), with a tooltip in the menu language.
+
+------
+2.0b3
+------
+[Mod]
+The left-click tray menu has the same look as the right-click search menu:
+rounded panel, taller rows and the big centered Exit button at the bottom.
+The py-PortaPack_Menu package holds only the program, without the folder
+layout: for a new suite without programs there is the Personal pack.
+
+------
+2.0b2
+------
+[Add]
+X Credits, Program home page and Search on py-PortaPack in the tree and
+search menus; with expert mode, the X Expert submenu (edit the launcher INI
+and log, log active, personal folders, remove software).
+Temporary shortcuts on the Desktop and in "Send to" for the items that ask
+for them, removed on exit. Global elevation: the first "Run as
+administrator" starts an elevated copy of the menu (a single UAC prompt)
+that runs as administrator only the programs in the menu and closes with
+the menu. Wizard for portable programs (.exe and .bat dropped or chosen with
+Install software): copies or moves them into Bin and creates the item.
+Export software (a reinstallable zip) and Remove software with file
+selection. Check upgrades (tree and tray, also at startup) against the
+py-Software upgrade list; clicking the notice opens the list.
+Autorun.inf created automatically on removable drives, if enabled in the
+options.
+Exit also at the bottom of the tray search menu. New option (Misc,
+TrayIcon) to swap the clicks: left the search, right the menu.
+[Chg]
+"Open program folder" opens the real program folder (Bin) for launchers.
+File associations and protocols stay disabled.
+[Fix]
+Left click on the tray icon opens the menu at once, without the short delay
+of 2.0b1.
+
+
+------
+2.0b1
+------
+[Add]
+Tray icon: left click opens the menu, double click the configuration, right
+click a search menu: as you type it shows only the programs containing the
+text, without categories (with an empty box, the recent ones). The menu
+widens for long names up to 20% of the screen.
+[Chg]
+New icons for Documents, Downloads, Folders and py-PortaPack at the bottom of
+the menu, with colors not used by the components. Packs only hold complete
+programs (no launcher-only packages); Giga with Inkscape. --split option for
+packs split into volumes.
+
+
+------
 1.0
 ------
 [Add]

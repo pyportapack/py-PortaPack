@@ -11,10 +11,18 @@ Uso (di solito tramite build_pack.bat):
 Ogni pack ha una cartella in packs\\ con il suo pack.ini (impostazioni di
 build, non distribuite), come i progetti di py-Software con build.ini:
 
-    packs\\Menu\\pack.ini        solo il menu e la struttura, senza programmi
+    packs\\Personal\\pack.ini    il menu e la struttura, senza programmi
     packs\\Essentials\\pack.ini  i programmi essenziali
     packs\\Standard\\pack.ini    i programmi di winPenPack 4.5.1
-    packs\\Giga\\pack.ini        predisposto (per ora uguale a Standard)
+    packs\\Giga\\pack.ini        Standard con altri programmi
+    packs\\Forge\\pack.ini       gli strumenti per creare i py-Software
+
+Il pacchetto del solo menu (dalla 2.0b3, senza struttura delle cartelle) non
+e' un pack: si crea con --menu-package:
+
+    py-PortaPack_Menu_<Version>[_onedir]_win64.zip
+        py-PortaPack.exe (e py-PortaPack-runtime\\ con la build onedir)
+        ReadMe\\
 
 pack.ini:
 
@@ -32,7 +40,18 @@ pack.ini:
     ; (exe relativo a Bin\\<Nome>, anche con * se il nome ha la versione)
     SumatraPDF=Ufficio|SumatraPDF*.exe
 
-Il risultato, in dist\\packs\\ (o --out):
+Cartella del progetto: le build stanno fuori dal repository, in
+N:\\py-PortaPack Project (o nella cartella della variabile d'ambiente
+PYPORTAPACK_PROJECT), divise come su SourceForge:
+
+    py-Software\\py-<Nome>\\      i pacchetti dei launcher (--packages)
+    py-PortaPack\\build\\onefile\\  il menu di build.bat (--menu)
+    py-PortaPack\\              i pack (--out)
+
+Se quella cartella non c'e' valgono le dist\\ del repository e di py-Launch,
+come prima.
+
+Il risultato, nella cartella dei pack (o --out):
 
     py-PortaPack_<Nome>_<Version>_win64\\      la cartella del pack
         py-PortaPack.exe                       il menu (se c'e', vedi --menu)
@@ -49,9 +68,9 @@ diventa py-PortaPack_<Nome>_<Version>_onedir_win64.
 
 I pacchetti sono gli zip di build_custom di py-Launch
 (py-<Nome>_<versione>_win64|win32_rev<N>[_launcher].zip, senza i .source.zip):
-si cercano in --packages, predefinita dist\\py-Software accanto a py-Launch
-(..\\py-Launch o ..\\py-Launcher). Se ce n'e' piu' d'uno si prende il piu'
-recente.
+si cercano in --packages, predefinita py-Software\\ della cartella del
+progetto (senza progetto: dist\\py-Software accanto a py-Launch, ..\\py-Launch o
+..\\py-Launcher). Se ce n'e' piu' d'uno si prende il piu' recente.
 
 I programmi di [Portable] non hanno un launcher: il loro zip (o exe) ufficiale
 sta in <packages>\\portable\\<Nome>\\, viene estratto in Bin\\<Nome>\\ (senza la
@@ -60,13 +79,24 @@ direttamente Bin\\<Nome>\\<exe>.
 
 Opzioni:
   --list           elenca i pack di packs\\ ed esce
+  --menu-package   crea il pacchetto del solo menu (senza pack)
   --packages DIR   cartella con i pacchetti (sottocartelle py-<Nome>\\ ammesse)
   --menu FILE      py-PortaPack.exe da mettere nel pack (predefinito
-                   dist\\onefile\\py-PortaPack.exe del repository, se esiste);
+                   py-PortaPack\\build\\onefile\\py-PortaPack.exe del progetto,
+                   senza progetto dist\\onefile del repository, se esiste);
                    con una build onedir si copia anche py-PortaPack-runtime\\
   --skip-missing   salta i pacchetti che non trova invece di fermarsi
   --no-zip         crea solo la cartella
-  --out DIR        cartella di uscita (predefinita dist\\packs del repository)
+  --out DIR        cartella di uscita (predefinita py-PortaPack\\ del progetto,
+                   senza progetto dist\\packs del repository)
+  --split [MIB]    zip diviso in volumi di al massimo MIB MiB (predefiniti
+                   475, sotto il limite di 476,8 MiB del caricamento web di
+                   SourceForge), in <out>\\split\\: <nome>.z01, .z02, ...,
+                   <nome>.zip. Se lo zip intero del pack c'e' gia' in <out>
+                   lo verifica e, se e' integro, lo divide senza ricostruire
+                   il pack; se non c'e' costruisce il pack e lo comprime
+                   direttamente in volumi (senza lo zip intero). I volumi si
+                   aprono con 7-Zip, WinRAR o WinZip (non con Esplora file).
 """
 from __future__ import annotations
 
@@ -83,6 +113,9 @@ import zipfile
 PACKS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(PACKS)
 sys.path.insert(0, REPO)
+sys.path.insert(0, PACKS)
+
+import zip_split  # noqa: E402
 
 from py_portapack import VERSION  # noqa: E402
 from py_portapack.model.menu import MenuItem, MenuNode, MenuSeparator  # noqa: E402
@@ -102,6 +135,11 @@ PORTABLE_DIR = 'portable'               # <packages>\\portable\\<Nome>\\
 # Note del pack (packs\\ReadMe\\), copiate in ReadMe\\ accanto al menu come
 # ReadMe\\ di wpp_menu_net_2.9.71.zip; %VERSION% diventa la versione del pack.
 PACK_README = os.path.join(PACKS, 'ReadMe')
+# Cartella del progetto, fuori dal repository (come SourceForge).
+PROJECT_ENV = 'PYPORTAPACK_PROJECT'
+PROJECT_DEFAULT = r'N:\py-PortaPack Project'
+SPLIT_DIR = 'split'                     # <out>\\split\\: i volumi di --split
+MIB = 1024 * 1024
 
 
 class PackError(Exception):
@@ -197,7 +235,29 @@ def list_packs() -> list[Pack]:
 # Pacchetti dei launcher
 # ------------------------------------------------------------------------------
 
+def project_dir() -> str | None:
+    """Cartella del progetto (PYPORTAPACK_PROJECT o N:\\py-PortaPack Project),
+    se esiste."""
+    path = os.environ.get(PROJECT_ENV) or PROJECT_DEFAULT
+    return path if os.path.isdir(path) else None
+
+
+def default_out_dir() -> str:
+    project = project_dir()
+    return os.path.join(project, 'py-PortaPack') if project else os.path.join(REPO, 'dist', 'packs')
+
+
+def default_menu_exe() -> str:
+    project = project_dir()
+    if project:
+        return os.path.join(project, 'py-PortaPack', 'build', 'onefile', MENU_EXE)
+    return os.path.join(REPO, 'dist', 'onefile', MENU_EXE)
+
+
 def default_packages_dir() -> str | None:
+    project = project_dir()
+    if project and os.path.isdir(os.path.join(project, 'py-Software')):
+        return os.path.join(project, 'py-Software')
     parent = os.path.dirname(REPO)
     for launch in ('py-Launch', 'py-Launcher'):
         path = os.path.join(parent, launch, 'dist', 'py-Software')
@@ -322,13 +382,39 @@ SUITE_LINKS = (
     ('Scarica altri programmi', 'https://sourceforge.net/projects/py-portapack/files/py-Software/'),
     ('Segnala bug', 'https://github.com/pyportapack/py-PortaPack/issues'),
 )
-DOWNLOAD_ICON = 'rosso_D.ico'           # in wPP l'icona 23.ico di FolderIcons
+# Icone delle voci dopo il separatore (2.0b1, deciso il 18/12/2026): i 4
+# colori non usati ne' dai componenti (azzurro, verde_O, arancio_B, rosso_D,
+# blu_S) ne' dai README e dal sito (ciano, grigio_E, magenta, argento, giallo,
+# bronzo). In wPP solo Download aveva un'icona, la 23.ico di FolderIcons.
+SUITE_FOLDER_ICONS = {
+    'documents': 'beige_O.ico',
+    'downloads': 'rosso_R.ico',
+    'folders': 'oro.ico',
+}
+# 2.0b3 (19/12/2026): la voce "py-PortaPack v<versione>" (informazioni e
+# aggiornamento del pack) ha l'icona del pack, con la lettera e un colore
+# ispirato al nome; viola_pack e' l'icona generale, per un pack senza la sua.
+PACK_ICONS = {
+    'personal': 'rosa_pack_Personal.ico',
+    'essentials': 'menta_pack_Essentials.ico',
+    'standard': 'kraft_pack_Standard.ico',
+    'giga': 'lime_pack_Giga.ico',
+    'forge': 'antracite_pack_Forge.ico',
+}
+PACK_ICON_DEFAULT = 'viola_pack.ico'
 
 
-def add_suite_folders(root: MenuNode, layout, version: str) -> None:
+def add_suite_folders(root: MenuNode, layout, version: str, pack_name: str = '') -> None:
     """Dopo i programmi, come in wpp_4.5.1 (winpenpack_it.xml): separatore,
     Documenti, Download, "Cartelle di py-PortaPack" e "py-PortaPack v<versione>"."""
     data = layout.data_name
+
+    def icon(key: str) -> str:
+        if key == 'links':
+            name = PACK_ICONS.get(pack_name.casefold(), PACK_ICON_DEFAULT)
+        else:
+            name = SUITE_FOLDER_ICONS[key]
+        return ntpath.join(data, 'User', layout.names.launcher_dir, 'FolderIcons', name)
 
     def item(text: str, link: str, no_mru: bool = False) -> MenuItem:
         it = MenuItem(text)
@@ -337,17 +423,20 @@ def add_suite_folders(root: MenuNode, layout, version: str) -> None:
         return it
 
     root.add(MenuSeparator())
-    root.add(item('Documenti', ntpath.join(data, 'Documents'), True))
+    documents = item('Documenti', ntpath.join(data, 'Documents'), True)
+    documents.icon_source_path = icon('documents')
+    root.add(documents)
     download = item('Download', ntpath.join(data, 'Downloads'), True)
-    download.icon_source_path = ntpath.join(
-        data, 'User', layout.names.launcher_dir, 'FolderIcons', DOWNLOAD_ICON)
+    download.icon_source_path = icon('downloads')
     root.add(download)
     folders = MenuNode(f'Cartelle di {data}')
+    folders.icon_source_path = icon('folders')
     folders.add(item('Root', '$ASuite'))
     for name in ('Backups', 'Bin', 'Documents', 'Downloads', 'Lib', 'User', layout.drive_name):
         folders.add(item(name, ntpath.join(data, name)))
     root.add(folders)
     links = MenuNode(f'{data} v{version}')
+    links.icon_source_path = icon('links')
     for text, url in SUITE_LINKS:
         links.add(item(text, url))
     root.add(links)
@@ -359,14 +448,33 @@ def add_suite_folders(root: MenuNode, layout, version: str) -> None:
 
 def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
           menu_exe: str | None = None, skip_missing: bool = False,
-          make_zip: bool = True, log=print) -> str:
-    """Crea il pack e restituisce la cartella (o lo zip, se make_zip)."""
+          make_zip: bool = True, log=print, split: int | None = None) -> str:
+    """Crea il pack e restituisce la cartella (o lo zip, se make_zip).
+
+    split: dimensione massima dei volumi in byte; restituisce l'ultimo
+    volume (<out>\\split\\<nome>.zip). Se <out>\\<nome>.zip esiste gia' lo
+    verifica e lo divide senza ricostruire il pack."""
     runtime = None
     if menu_exe:
         runtime = os.path.join(os.path.dirname(os.path.abspath(menu_exe)), MENU_RUNTIME)
         if not os.path.isdir(runtime):
             runtime = None
     target = os.path.join(out_dir, pack.file_name(onedir=runtime is not None))
+    if split:
+        split_base = os.path.join(out_dir, SPLIT_DIR, os.path.basename(target))
+        os.makedirs(os.path.dirname(split_base), exist_ok=True)
+        if os.path.isfile(target + '.zip'):
+            log(f'Verifica di {os.path.basename(target)}.zip')
+            try:
+                with zipfile.ZipFile(target + '.zip') as zf:
+                    bad = zf.testzip()
+            except zipfile.BadZipFile as exc:
+                raise PackError(f'{target}.zip non valido: {exc}') from exc
+            if bad:
+                raise PackError(f'{target}.zip: CRC errato su {bad}')
+            log('Zip integro: divisione in volumi')
+            volumes = zip_split.split_zip(target + '.zip', split_base, split)
+            return _check_volumes(volumes, log)
     if os.path.exists(target):
         shutil.rmtree(target)
     os.makedirs(target)
@@ -421,11 +529,15 @@ def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
                         pack.autorun.get(name, 0)))
     if entries:
         root = build_menu(entries)
-        add_suite_folders(root, layout, pack.version)
+        add_suite_folders(root, layout, pack.version, pack.name)
         save_menu(root, layout.menu_file)
     # Senza programmi il menu resta da creare: al primo avvio chiede la lingua
     # e copia il modello, come l'originale.
 
+    if split:
+        log('Compressione in volumi')
+        volumes = zip_split.write_split_zip(target, out_dir, split_base, split)
+        return _check_volumes(volumes, log)
     if not make_zip:
         return target
     zip_path = target + '.zip'
@@ -440,6 +552,52 @@ def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
             for f in sorted(files):
                 zf.write(os.path.join(folder, f), os.path.join(rel, f))
     return zip_path
+
+
+def build_menu_package(out_dir: str, menu_exe: str, version: str = VERSION,
+                       make_zip: bool = True) -> str:
+    """Pacchetto del solo menu (2.0b3): py-PortaPack.exe (con il runtime della
+    build onedir) e ReadMe\\, senza la struttura delle cartelle, che e' nel pack
+    Personal. Il menu la crea comunque al primo avvio."""
+    if not menu_exe or not os.path.isfile(menu_exe):
+        raise PackError(f'{menu_exe or MENU_EXE}: menu non trovato (usa --menu)')
+    runtime = os.path.join(os.path.dirname(os.path.abspath(menu_exe)), MENU_RUNTIME)
+    onedir = os.path.isdir(runtime)
+    variant = '_onedir' if onedir else ''
+    target = os.path.join(out_dir, f'py-PortaPack_Menu_{version}{variant}_win64')
+    if os.path.exists(target):
+        shutil.rmtree(target)
+    os.makedirs(target)
+    shutil.copy2(menu_exe, os.path.join(target, MENU_EXE))
+    if onedir:
+        shutil.copytree(runtime, os.path.join(target, MENU_RUNTIME))
+    readme = Pack.__new__(Pack)
+    readme.version = version
+    copy_readme(readme, target)
+    if not make_zip:
+        return target
+    zip_path = target + '.zip'
+    if os.path.exists(zip_path):
+        os.remove(zip_path)
+    with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for folder, dirs, files in os.walk(target):
+            dirs.sort()
+            for f in sorted(files):
+                path = os.path.join(folder, f)
+                zf.write(path, os.path.relpath(path, out_dir))
+    return zip_path
+
+
+def _check_volumes(volumes: list[str], log=print) -> str:
+    """Rilegge i volumi appena scritti e li elenca; restituisce il .zip."""
+    try:
+        entries = zip_split.verify_split(volumes[-1])
+    except zip_split.SplitError as exc:
+        raise PackError(str(exc)) from exc
+    for path in volumes:
+        log(f'  {os.path.basename(path)}  {os.path.getsize(path)} byte')
+    log(f'{len(volumes)} volumi verificati, {entries} voci')
+    return volumes[-1]
 
 
 def copy_readme(pack: Pack, target: str, source: str = PACK_README) -> None:
@@ -464,28 +622,44 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog='build_pack', description=__doc__.split('\n\n')[0])
     ap.add_argument('pack', nargs='?', help='nome del pack, cartella o pack.ini')
     ap.add_argument('--list', action='store_true')
+    ap.add_argument('--menu-package', action='store_true')
     ap.add_argument('--packages')
     ap.add_argument('--menu')
     ap.add_argument('--skip-missing', action='store_true')
     ap.add_argument('--no-zip', action='store_true')
-    ap.add_argument('--out', default=os.path.join(REPO, 'dist', 'packs'))
+    ap.add_argument('--out', default=None)
+    ap.add_argument('--split', '-split', nargs='?', type=float, metavar='MIB',
+                    const=zip_split.DEFAULT_VOLUME_SIZE / MIB)
     args = ap.parse_args(argv)
     try:
-        if args.list or not args.pack:
+        if args.split is not None and args.no_zip:
+            raise PackError('--split e --no-zip insieme non hanno senso')
+        if args.split is not None and args.split <= 0:
+            raise PackError('--split: la dimensione deve essere positiva')
+        split = int(args.split * MIB) if args.split is not None else None
+        if args.list or not (args.pack or args.menu_package):
             for p in list_packs():
                 print(f'{p.name:<10} {len(p.software):>3} programmi  {p.description}')
             return 0 if args.list else 1
-        pack = find_pack(args.pack)
         menu = args.menu
+        if args.menu_package:
+            if menu is None:
+                menu = default_menu_exe()
+            result = build_menu_package(os.path.abspath(args.out or default_out_dir()),
+                                        menu, make_zip=not args.no_zip)
+            print(f'Creato {result}')
+            return 0
+        pack = find_pack(args.pack)
         if menu is None:
-            default = os.path.join(REPO, 'dist', 'onefile', MENU_EXE)
+            default = default_menu_exe()
             menu = default if os.path.isfile(default) else None
         elif not os.path.isfile(menu):
             raise PackError(f'{menu} non trovato')
-        result = build(pack, os.path.abspath(args.out),
+        result = build(pack, os.path.abspath(args.out or default_out_dir()),
                        args.packages or default_packages_dir(), menu,
-                       args.skip_missing, not args.no_zip)
-    except (PackError, OSError, configparser.Error, zipfile.BadZipFile) as exc:
+                       args.skip_missing, not args.no_zip, split=split)
+    except (PackError, OSError, configparser.Error, zipfile.BadZipFile,
+            zip_split.SplitError) as exc:
         print(f'[ERRORE] {exc}', file=sys.stderr)
         return 1
     print(f'Creato {result}')

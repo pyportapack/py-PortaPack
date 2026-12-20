@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # Parte di py-PortaPack (GPL v3 o successiva): test di packs/build_pack.py.
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -10,6 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'packs'))
 
 import build_pack as bp  # noqa: E402
+import zip_split  # noqa: E402
 from py_portapack.model.menu import MenuItem, MenuNode, MenuSeparator  # noqa: E402
 from py_portapack.model.menu_xml import load_menu  # noqa: E402
 
@@ -41,12 +43,22 @@ def write_ini(folder, text):
 class TestPackIni(unittest.TestCase):
     def test_repository_packs(self):
         packs = {p.name: p for p in bp.list_packs()}
-        self.assertEqual(sorted(packs), ['Essentials', 'Giga', 'Menu', 'Standard'])
-        self.assertEqual(packs['Menu'].software, [])
-        self.assertEqual(packs['Menu'].portable, [])
+        self.assertEqual(sorted(packs), ['Essentials', 'Forge', 'Giga', 'Personal', 'Standard'])
+        forge = [n for n, _ in packs['Forge'].software]
+        self.assertIn('py-Python', forge)
+        self.assertIn('py-Git', forge)
+        self.assertIn('py-RegShot', forge)
+        self.assertEqual(packs['Forge'].portable, [])
+        self.assertEqual(packs['Personal'].software, [])
+        # 2.0b3: ogni pack del repository ha la sua icona per la voce delle informazioni.
+        self.assertEqual(sorted(bp.PACK_ICONS), sorted(n.casefold() for n in packs))
+        self.assertEqual(bp.PACK_ICONS['personal'], 'rosa_pack_Personal.ico')
+        self.assertEqual(packs['Personal'].portable, [])
         self.assertTrue(packs['Standard'].software)
-        self.assertIn('Notepad++', [n for n, _, _ in packs['Essentials'].portable])
-        # Standard: come wPP 4.5.1, con KeePassXC e Notepad++ ed EjectUSB.
+        # 19/12/2026: Notepad++ come py-Notepad++ (launcher da X-Notepad++ di wPP).
+        self.assertIn('py-Notepad++', [n for n, _ in packs['Essentials'].software])
+        self.assertNotIn('Notepad++', [n for n, _, _ in packs['Essentials'].portable])
+        # Standard: come wPP 4.5.1, con KeePassXC, py-Notepad++ ed EjectUSB.
         std = [n for n, _ in packs['Standard'].software]
         self.assertNotIn('py-VSCodium', std)
         self.assertIn('py-Cafe', std)
@@ -55,22 +67,24 @@ class TestPackIni(unittest.TestCase):
                                       ('py-Cafe chiusura', '/exit', 3)]})
         self.assertIn('py-MagicMailMonitor', std)
         self.assertEqual([n for n, _, _ in packs['Standard'].portable],
-                         ['KeePassXC', 'Notepad++', 'EjectUSB'])
+                         ['KeePassXC', 'EjectUSB'])
+        self.assertIn('py-Notepad++', std)
         self.assertEqual(packs['Standard'].autorun, {'EjectUSB': 3})   # alla chiusura
-        # Giga: Standard piu' SumatraPDF, VSCodium, OBS, Kdenlive e Zen;
+        # Giga: Standard piu' SumatraPDF, VSCodium, OBS, Kdenlive, Zen e Inkscape;
         # EjectUSB solo in Standard, per tenerlo il piu' vicino possibile a wPP.
         # Cafe e MagicMailMonitor solo in Standard.
         only_std = ('py-Cafe', 'py-MagicMailMonitor')
         self.assertEqual(packs['Giga'].software,
                          [s for s in packs['Standard'].software if s[0] not in only_std]
                          + [('py-VSCodium', 'Sviluppo/Web'), ('py-OBS-Studio', 'Multimedia'),
-                            ('py-Kdenlive', 'Multimedia'), ('py-Zen', 'Internet')])
+                            ('py-Kdenlive', 'Multimedia'), ('py-Zen', 'Internet'),
+                            ('py-Inkscape', 'Grafica')])
         self.assertEqual([n for n, _, _ in packs['Giga'].portable],
-                         ['KeePassXC', 'SumatraPDF', 'Notepad++'])
+                         ['KeePassXC', 'SumatraPDF'])
         self.assertEqual(packs['Giga'].autorun, {})
-        self.assertEqual(packs['Menu'].base_name, f'py-PortaPack_Menu_{bp.VERSION}_win64')
-        self.assertEqual(packs['Menu'].file_name(onedir=True),
-                         f'py-PortaPack_Menu_{bp.VERSION}_onedir_win64')
+        self.assertEqual(packs['Personal'].base_name, f'py-PortaPack_Personal_{bp.VERSION}_win64')
+        self.assertEqual(packs['Personal'].file_name(onedir=True),
+                         f'py-PortaPack_Personal_{bp.VERSION}_onedir_win64')
 
     def test_defaults_and_keys(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -176,8 +190,10 @@ class TestBuild(unittest.TestCase):
                          ['Documenti', 'Download', 'Cartelle di py-PortaPack', 'py-PortaPack v9'])
         self.assertEqual(rest[1].link, 'py-PortaPack\\Documents')
         self.assertTrue(rest[1].is_not_on_mru)
-        self.assertEqual(rest[2].icon_source_path,
-                         'py-PortaPack\\User\\py-portapack_launcher\\FolderIcons\\rosso_D.ico')
+        icons = 'py-PortaPack\\User\\py-portapack_launcher\\FolderIcons\\'
+        self.assertEqual([c.icon_source_path for c in rest[1:]],
+                         [icons + 'beige_O.ico', icons + 'rosso_R.ico',
+                          icons + 'oro.ico', icons + 'viola_pack.ico'])
         self.assertEqual([(i.text, i.link) for i in rest[3].children][:2],
                          [('Root', '$ASuite'), ('Backups', 'py-PortaPack\\Backups')])
         self.assertEqual(rest[3].children[-1].link, 'py-PortaPack\\py-Drive')
@@ -306,6 +322,128 @@ class TestBuild(unittest.TestCase):
         self.assertIn(base + 'py-Drive/py-Zen.exe', names)
         self.assertIn(base + 'Downloads/', names)          # cartella vuota tenuta
         self.assertTrue(all(n.startswith('py-PortaPack_Prova_9_win64/') for n in names))
+
+    def big_package(self):
+        """py-Zen con un file incomprimibile, per avere piu' volumi."""
+        path = make_package(self.pkgs, 'py-Zen')
+        with zipfile.ZipFile(path, 'a') as zf:
+            zf.writestr('Bin/Zen/big.bin', os.urandom(300_000))
+            zf.writestr('Bin/Zen/àèì.txt', 'nome non ASCII')
+
+    def volumes(self):
+        folder = os.path.join(self.out, bp.SPLIT_DIR)
+        return sorted(os.listdir(folder))
+
+    def test_split_direct(self):
+        self.big_package()
+        last = self.build(self.pack([('py-Zen', '')]), split=100_000)
+        self.assertEqual(last, os.path.join(self.out, 'split', 'py-PortaPack_Prova_9_win64.zip'))
+        vols = self.volumes()
+        self.assertEqual(vols[-1], 'py-PortaPack_Prova_9_win64.zip')
+        self.assertEqual(vols[0], 'py-PortaPack_Prova_9_win64.z01')
+        self.assertGreaterEqual(len(vols), 4)
+        for v in vols:
+            self.assertLessEqual(os.path.getsize(os.path.join(self.out, 'split', v)), 100_000)
+        # Niente zip intero accanto alla cartella del pack.
+        self.assertFalse(os.path.exists(os.path.join(self.out, 'py-PortaPack_Prova_9_win64.zip')))
+        # Stesse voci dello zip normale.
+        normal = self.build(self.pack([('py-Zen', '')]), make_zip=True)
+        with zipfile.ZipFile(normal) as zf:
+            self.assertEqual(zip_split.verify_split(last), len(zf.infolist()))
+
+    def test_split_existing_zip(self):
+        self.big_package()
+        normal = self.build(self.pack([('py-Zen', '')]), make_zip=True)
+        shutil.rmtree(normal[:-4])          # la cartella non serve: si divide lo zip
+        last = self.build(self.pack([('py-Zen', '')]), split=100_000)
+        self.assertFalse(os.path.exists(normal[:-4]))
+        self.assertTrue(any('Verifica' in m for m in self.logs))
+        with zipfile.ZipFile(normal) as zf:
+            self.assertEqual(zip_split.verify_split(last), len(zf.infolist()))
+        # Una nuova divisione toglie i volumi in piu' della precedente.
+        before = len(self.volumes())
+        self.build(self.pack([('py-Zen', '')]), split=400_000)
+        self.assertLess(len(self.volumes()), before)
+
+    def test_split_corrupt_zip(self):
+        self.big_package()
+        normal = self.build(self.pack([('py-Zen', '')]), make_zip=True)
+        with open(normal, 'r+b') as f:
+            f.seek(os.path.getsize(normal) // 2)
+            f.write(b'\x00' * 64)
+        with self.assertRaises(bp.PackError):
+            self.build(self.pack([('py-Zen', '')]), split=100_000)
+
+    def test_split_verify_detects_damage(self):
+        self.big_package()
+        last = self.build(self.pack([('py-Zen', '')]), split=100_000)
+        first = os.path.join(self.out, 'split', 'py-PortaPack_Prova_9_win64.z02')
+        with open(first, 'r+b') as f:
+            f.seek(50_000)
+            f.write(b'\xff' * 32)
+        with self.assertRaises(zip_split.SplitError):
+            zip_split.verify_split(last)
+        os.remove(first)
+        with self.assertRaises(zip_split.SplitError):
+            zip_split.verify_split(last)
+
+    def test_split_cli_options(self):
+        self.assertEqual(bp.main(['Personal', '--split', '--no-zip', '--out', self.out]), 1)
+        self.assertEqual(bp.main(['Personal', '--split', '0', '--out', self.out]), 1)
+
+    def test_menu_package_only_program(self):
+        for onedir in (False, True):
+            src = os.path.join(self.tmp.name, 'menu' + ('d' if onedir else ''))
+            os.makedirs(src)
+            exe = os.path.join(src, 'py-PortaPack.exe')
+            with open(exe, 'wb') as f:
+                f.write(b'MZ')
+            if onedir:
+                os.makedirs(os.path.join(src, 'py-PortaPack-runtime'))
+                with open(os.path.join(src, 'py-PortaPack-runtime', 'x.dll'), 'wb') as f:
+                    f.write(b'x')
+            self.assertEqual(bp.main(['--menu-package', '--menu', exe, '--out', self.out]), 0)
+            name = f'py-PortaPack_Menu_{bp.VERSION}{"_onedir" if onedir else ""}_win64'
+            with zipfile.ZipFile(os.path.join(self.out, name + '.zip')) as zf:
+                names = zf.namelist()
+            self.assertIn(f'{name}/py-PortaPack.exe', names)
+            self.assertTrue(any(n.startswith(f'{name}/ReadMe/') for n in names))
+            self.assertFalse(any(n.startswith(f'{name}/py-PortaPack/') for n in names))
+            self.assertEqual(onedir, f'{name}/py-PortaPack-runtime/x.dll' in names)
+        self.assertEqual(bp.main(['--menu-package', '--menu',
+                                  os.path.join(self.tmp.name, 'manca.exe'), '--out', self.out]), 1)
+
+
+class TestProjectDir(unittest.TestCase):
+    """Cartella del progetto fuori dal repository (PYPORTAPACK_PROJECT)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.old = os.environ.get(bp.PROJECT_ENV)
+        self.addCleanup(self.restore)
+
+    def restore(self):
+        if self.old is None:
+            os.environ.pop(bp.PROJECT_ENV, None)
+        else:
+            os.environ[bp.PROJECT_ENV] = self.old
+
+    def test_project_defaults(self):
+        os.environ[bp.PROJECT_ENV] = self.tmp.name
+        os.makedirs(os.path.join(self.tmp.name, 'py-Software'))
+        self.assertEqual(bp.project_dir(), self.tmp.name)
+        self.assertEqual(bp.default_out_dir(), os.path.join(self.tmp.name, 'py-PortaPack'))
+        self.assertEqual(bp.default_packages_dir(), os.path.join(self.tmp.name, 'py-Software'))
+        self.assertEqual(bp.default_menu_exe(), os.path.join(
+            self.tmp.name, 'py-PortaPack', 'build', 'onefile', 'py-PortaPack.exe'))
+
+    def test_without_project(self):
+        os.environ[bp.PROJECT_ENV] = os.path.join(self.tmp.name, 'manca')
+        self.assertIsNone(bp.project_dir())
+        self.assertEqual(bp.default_out_dir(), os.path.join(bp.REPO, 'dist', 'packs'))
+        self.assertEqual(bp.default_menu_exe(),
+                         os.path.join(bp.REPO, 'dist', 'onefile', 'py-PortaPack.exe'))
 
 
 class TestBuildMenu(unittest.TestCase):
