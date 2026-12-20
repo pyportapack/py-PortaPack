@@ -43,12 +43,22 @@ def write_ini(folder, text):
 class TestPackIni(unittest.TestCase):
     def test_repository_packs(self):
         packs = {p.name: p for p in bp.list_packs()}
-        self.assertEqual(sorted(packs), ['Essentials', 'Giga', 'Menu', 'Standard'])
-        self.assertEqual(packs['Menu'].software, [])
-        self.assertEqual(packs['Menu'].portable, [])
+        self.assertEqual(sorted(packs), ['Essentials', 'Forge', 'Giga', 'Personal', 'Standard'])
+        forge = [n for n, _ in packs['Forge'].software]
+        self.assertIn('py-Python', forge)
+        self.assertIn('py-Git', forge)
+        self.assertIn('py-RegShot', forge)
+        self.assertEqual(packs['Forge'].portable, [])
+        self.assertEqual(packs['Personal'].software, [])
+        # 2.0b3: ogni pack del repository ha la sua icona per la voce delle informazioni.
+        self.assertEqual(sorted(bp.PACK_ICONS), sorted(n.casefold() for n in packs))
+        self.assertEqual(bp.PACK_ICONS['personal'], 'rosa_pack_Personal.ico')
+        self.assertEqual(packs['Personal'].portable, [])
         self.assertTrue(packs['Standard'].software)
-        self.assertIn('Notepad++', [n for n, _, _ in packs['Essentials'].portable])
-        # Standard: come wPP 4.5.1, con KeePassXC e Notepad++ ed EjectUSB.
+        # 19/12/2026: Notepad++ come py-Notepad++ (launcher da X-Notepad++ di wPP).
+        self.assertIn('py-Notepad++', [n for n, _ in packs['Essentials'].software])
+        self.assertNotIn('Notepad++', [n for n, _, _ in packs['Essentials'].portable])
+        # Standard: come wPP 4.5.1, con KeePassXC, py-Notepad++ ed EjectUSB.
         std = [n for n, _ in packs['Standard'].software]
         self.assertNotIn('py-VSCodium', std)
         self.assertIn('py-Cafe', std)
@@ -57,7 +67,8 @@ class TestPackIni(unittest.TestCase):
                                       ('py-Cafe chiusura', '/exit', 3)]})
         self.assertIn('py-MagicMailMonitor', std)
         self.assertEqual([n for n, _, _ in packs['Standard'].portable],
-                         ['KeePassXC', 'Notepad++', 'EjectUSB'])
+                         ['KeePassXC', 'EjectUSB'])
+        self.assertIn('py-Notepad++', std)
         self.assertEqual(packs['Standard'].autorun, {'EjectUSB': 3})   # alla chiusura
         # Giga: Standard piu' SumatraPDF, VSCodium, OBS, Kdenlive, Zen e Inkscape;
         # EjectUSB solo in Standard, per tenerlo il piu' vicino possibile a wPP.
@@ -69,11 +80,11 @@ class TestPackIni(unittest.TestCase):
                             ('py-Kdenlive', 'Multimedia'), ('py-Zen', 'Internet'),
                             ('py-Inkscape', 'Grafica')])
         self.assertEqual([n for n, _, _ in packs['Giga'].portable],
-                         ['KeePassXC', 'SumatraPDF', 'Notepad++'])
+                         ['KeePassXC', 'SumatraPDF'])
         self.assertEqual(packs['Giga'].autorun, {})
-        self.assertEqual(packs['Menu'].base_name, f'py-PortaPack_Menu_{bp.VERSION}_win64')
-        self.assertEqual(packs['Menu'].file_name(onedir=True),
-                         f'py-PortaPack_Menu_{bp.VERSION}_onedir_win64')
+        self.assertEqual(packs['Personal'].base_name, f'py-PortaPack_Personal_{bp.VERSION}_win64')
+        self.assertEqual(packs['Personal'].file_name(onedir=True),
+                         f'py-PortaPack_Personal_{bp.VERSION}_onedir_win64')
 
     def test_defaults_and_keys(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -182,7 +193,7 @@ class TestBuild(unittest.TestCase):
         icons = 'py-PortaPack\\User\\py-portapack_launcher\\FolderIcons\\'
         self.assertEqual([c.icon_source_path for c in rest[1:]],
                          [icons + 'beige_O.ico', icons + 'rosso_R.ico',
-                          icons + 'oro.ico', icons + 'verde_B.ico'])
+                          icons + 'oro.ico', icons + 'viola_pack.ico'])
         self.assertEqual([(i.text, i.link) for i in rest[3].children][:2],
                          [('Root', '$ASuite'), ('Backups', 'py-PortaPack\\Backups')])
         self.assertEqual(rest[3].children[-1].link, 'py-PortaPack\\py-Drive')
@@ -377,8 +388,30 @@ class TestBuild(unittest.TestCase):
             zip_split.verify_split(last)
 
     def test_split_cli_options(self):
-        self.assertEqual(bp.main(['Menu', '--split', '--no-zip', '--out', self.out]), 1)
-        self.assertEqual(bp.main(['Menu', '--split', '0', '--out', self.out]), 1)
+        self.assertEqual(bp.main(['Personal', '--split', '--no-zip', '--out', self.out]), 1)
+        self.assertEqual(bp.main(['Personal', '--split', '0', '--out', self.out]), 1)
+
+    def test_menu_package_only_program(self):
+        for onedir in (False, True):
+            src = os.path.join(self.tmp.name, 'menu' + ('d' if onedir else ''))
+            os.makedirs(src)
+            exe = os.path.join(src, 'py-PortaPack.exe')
+            with open(exe, 'wb') as f:
+                f.write(b'MZ')
+            if onedir:
+                os.makedirs(os.path.join(src, 'py-PortaPack-runtime'))
+                with open(os.path.join(src, 'py-PortaPack-runtime', 'x.dll'), 'wb') as f:
+                    f.write(b'x')
+            self.assertEqual(bp.main(['--menu-package', '--menu', exe, '--out', self.out]), 0)
+            name = f'py-PortaPack_Menu_{bp.VERSION}{"_onedir" if onedir else ""}_win64'
+            with zipfile.ZipFile(os.path.join(self.out, name + '.zip')) as zf:
+                names = zf.namelist()
+            self.assertIn(f'{name}/py-PortaPack.exe', names)
+            self.assertTrue(any(n.startswith(f'{name}/ReadMe/') for n in names))
+            self.assertFalse(any(n.startswith(f'{name}/py-PortaPack/') for n in names))
+            self.assertEqual(onedir, f'{name}/py-PortaPack-runtime/x.dll' in names)
+        self.assertEqual(bp.main(['--menu-package', '--menu',
+                                  os.path.join(self.tmp.name, 'manca.exe'), '--out', self.out]), 1)
 
 
 class TestProjectDir(unittest.TestCase):

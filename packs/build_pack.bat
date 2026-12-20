@@ -1,17 +1,19 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem  py-PortaPack - build di un pack della suite (Menu, Essentials, Standard, Giga)
+rem  py-PortaPack - build di un pack della suite (Personal, Essentials, Standard,
+rem  Giga, Forge) o del pacchetto del solo menu (--menu-package)
 rem
 rem  Uso:
 rem    packs\build_pack.bat <Nome | cartella del pack> [opzioni]
 rem
 rem  Esempi (da Documents\GitHub\py-PortaPack):
 rem    packs\build_pack.bat --list            elenca i pack
-rem    packs\build_pack.bat Menu              solo il menu e la struttura
+rem    packs\build_pack.bat Personal          il menu e la struttura
+rem    packs\build_pack.bat --menu-package    solo il menu (py-PortaPack.exe e ReadMe)
 rem    packs\build_pack.bat Standard --packages D:\pacchetti
 rem    packs\build_pack.bat Giga --split     zip diviso in volumi da 475 MiB
 rem
-rem  Opzioni: --packages DIR, --menu FILE, --skip-missing, --no-zip, --out DIR,
+rem  Opzioni: --menu-package, --packages DIR, --menu FILE, --skip-missing, --no-zip, --out DIR,
 rem           --split [MIB]
 rem           (dettagli: packs\README.md)
 rem
