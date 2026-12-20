@@ -40,7 +40,10 @@ if not "%BITS%"=="64" (
 set "PROJECT=N:\py-PortaPack Project"
 if defined PYPORTAPACK_PROJECT set "PROJECT=%PYPORTAPACK_PROJECT%"
 set "OUT=%CD%\dist"
+set "WORK=%CD%\build"
 if exist "%PROJECT%\" set "OUT=%PROJECT%\py-PortaPack\build"
+rem File di lavoro di PyInstaller anche loro nel progetto (20/12/2026).
+if exist "%PROJECT%\" set "WORK=%PROJECT%\py-PortaPack\work"
 
 set "VENV=.venv-build"
 if not exist "%VENV%\Scripts\python.exe" (
@@ -65,7 +68,7 @@ set COMMON=--noconfirm --clean --windowed --noupx --name py-PortaPack ^
  --add-data "%CD%\py_portapack\templates;py_portapack\templates" ^
  --add-data "%CD%\alternative-icons\*.ico;py_portapack\resources\FolderIcons" ^
  --exclude-module tkinter ^
- --workpath "%CD%\build" --specpath "%CD%\build"
+ --workpath "%WORK%" --specpath "%WORK%"
 
 if /i not "%MODE%"=="onedir" (
     echo.
