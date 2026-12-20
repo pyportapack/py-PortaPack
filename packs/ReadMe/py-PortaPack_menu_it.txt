@@ -68,6 +68,15 @@ Esistono due forme dello stesso menu:
 -------------
 
 ------
+2.0
+------
+[Mod]
+Versione stabile: raccoglie le novita' delle 2.0b1-2.0b4 qui sotto.
+I pack sono cinque (Personal, Essentials, Standard, Giga, Forge), ognuno con
+la sua icona, e si scaricano da SourceForge in py-PortaPack/<Pack>/2.0/.
+Nei pack Notepad++ e' py-Notepad++, con le impostazioni in User e in italiano.
+
+------
 2.0b4
 ------
 [Mod]

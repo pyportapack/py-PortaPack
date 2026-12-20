@@ -53,14 +53,14 @@ Sito: https://pyportapack.github.io/ · Codice: https://github.com/pyportapack
 
 | Cartella | Contenuto |
 |---|---|
-| `py-PortaPack/` | il menu e la suite: `py-PortaPack_Menu_<versione>_win64.zip` (menu e cartelle, senza programmi; `_onedir_` se l'avvio dalla chiavetta è lento) e i sorgenti `py-PortaPack_<versione>.source.zip`. Qui andranno anche i pack con i programmi (Essentials, Standard, Giga) |
+| `py-PortaPack/` | il menu e la suite: `py-PortaPack_Menu_<versione>_win64.zip` e i sorgenti `py-PortaPack_<versione>.source.zip` (fino alla 1.0 direttamente qui). Dalla 2.0 una cartella per pacchetto e versione: `Menu/2.0/` (solo il menu; `_onedir_` se l'avvio dalla chiavetta è lento) e i pack `Personal/2.0/`, `Essentials/2.0/`, `Standard/2.0/`, `Giga/2.0/`, `Forge/2.0/` |
 | `py-Software/` | una cartella per programma (per esempio `py-VideoLAN/`), con i pacchetti dei launcher; `update.xml.zip` è l'elenco letto dal controllo aggiornamenti del menu |
 | `py-Launch/` | il launcher `py-Launch_<versione>.zip` e i suoi sorgenti |
 | `py-MultiPack/` | `py-MultiPack_<versione>.zip`, per avviare insieme più suite, e i sorgenti |
 
 ### Per iniziare
 
-1. Scarica `py-PortaPack_Menu_<versione>_win64.zip` da `py-PortaPack/` ed estrailo
+1. Scarica `py-PortaPack_Menu_<versione>_win64.zip` da `py-PortaPack/Menu/<versione>/` ed estrailo
    su una chiavetta o in una cartella.
 2. Avvia `py-PortaPack.exe`: al primo avvio sceglie la lingua e crea il menu.
 3. Aggiungi i programmi con "Installa Software..." usando i pacchetti di
@@ -97,14 +97,14 @@ Site: https://pyportapack.github.io/ · Code: https://github.com/pyportapack
 
 | Folder | Contents |
 |---|---|
-| `py-PortaPack/` | the menu and the suite: `py-PortaPack_Menu_<version>_win64.zip` (menu and folders, no programs; `_onedir_` if starting from the USB stick is slow) and the source `py-PortaPack_<version>.source.zip`. The packs with programs (Essentials, Standard, Giga) will go here too |
+| `py-PortaPack/` | the menu and the suite: `py-PortaPack_Menu_<version>_win64.zip` and the source `py-PortaPack_<version>.source.zip` (up to 1.0 directly here). Since 2.0 one folder per package and version: `Menu/2.0/` (the menu only; `_onedir_` if starting from the USB stick is slow) and the packs `Personal/2.0/`, `Essentials/2.0/`, `Standard/2.0/`, `Giga/2.0/`, `Forge/2.0/` |
 | `py-Software/` | one folder per program (for example `py-VideoLAN/`) with the launcher packages; `update.xml.zip` is the list read by the menu's update check |
 | `py-Launch/` | the launcher `py-Launch_<version>.zip` and its source |
 | `py-MultiPack/` | `py-MultiPack_<version>.zip`, to start several suites together, and its source |
 
 ### Getting started
 
-1. Download `py-PortaPack_Menu_<version>_win64.zip` from `py-PortaPack/` and
+1. Download `py-PortaPack_Menu_<version>_win64.zip` from `py-PortaPack/Menu/<version>/` and
    extract it to a USB stick or a folder.
 2. Run `py-PortaPack.exe`: on first start it asks for the language and creates
    the menu.

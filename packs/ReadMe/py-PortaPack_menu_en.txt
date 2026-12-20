@@ -67,6 +67,15 @@ The same menu comes in two forms:
 ------------
 
 ------
+2.0
+------
+[Mod]
+Stable release: it gathers the 2.0b1-2.0b4 changes below.
+There are five packs (Personal, Essentials, Standard, Giga, Forge), each with
+its own icon, downloaded from SourceForge in py-PortaPack/<Pack>/2.0/.
+In the packs Notepad++ is py-Notepad++, with its settings in User.
+
+------
 2.0b4
 ------
 [Mod]
