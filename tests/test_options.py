@@ -161,6 +161,19 @@ class TestOptions(TempIni):
         self.assertEqual(o.tray_icon_path, 'C:\\Pack\\icons\\a.ico')
         self.assertAlmostEqual(o.opacity, 0.85)
 
+    def test_pack_name(self):
+        """2.0.1: PackName (scritto da build_pack) sceglie l'icona del pack."""
+        o = Options(self.file, self.tmp)
+        self.assertEqual(o.pack_name, '')
+        o.pack_name = 'Essentials'
+        self.assertEqual(o.pack_name, 'Essentials')
+        self.assertEqual(self.text(), '[Option]\r\nPackName=Essentials\r\n')
+        self.assertEqual(O.pack_icon_file(''), '')
+        self.assertEqual(O.pack_icon_file('essentials'), 'menta_pack_Essentials.ico')
+        self.assertEqual(O.pack_icon_file('Altro'), O.PACK_ICON_DEFAULT)
+        for name in list(O.PACK_ICONS.values()) + [O.PACK_ICON_DEFAULT]:
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, 'alternative-icons', name)), name)
+
     def test_original_ini_values(self):
         # Valori come li scrive il menu originale (riferimenti/README.md).
         self.write('[Globalization]\r\nCulture=it\r\n[Option]\r\nStartUpShowPanel=Yes\r\n'

@@ -346,7 +346,7 @@ class MainWindow(QMainWindow):
         ctx.mru.changed = self.rebuild_tray_mru
 
         self.setWindowTitle(self.lang.title(FORM, 'py-PortaPack'))
-        self.setWindowIcon(app_icon())
+        self.setWindowIcon(app_icon(self.options.pack_name))
         self.tabs = QTabWidget()
         self.setCentralWidget(self.tabs)
         self._build_tree_tab()
@@ -1656,9 +1656,10 @@ class MainWindow(QMainWindow):
                                        on_exit=self.quit_app)
 
     def change_tray_icon(self) -> None:
-        """NotifyIconController.ChangeIcon: TrayIconPath o l'icona del menu."""
+        """NotifyIconController.ChangeIcon: TrayIconPath o l'icona del menu
+        (2.0.1: quella del pack, se il menu e' in un pack)."""
         path = self.options.tray_icon_path
-        icon = app_icon()
+        icon = app_icon(self.options.pack_name)
         if path and os.path.isfile(path):
             custom = QIcon(path)
             if not custom.isNull():

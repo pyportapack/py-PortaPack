@@ -120,6 +120,8 @@ import zip_split  # noqa: E402
 from py_portapack import VERSION  # noqa: E402
 from py_portapack.model.menu import MenuItem, MenuNode, MenuSeparator  # noqa: E402
 from py_portapack.model.menu_xml import save_menu  # noqa: E402
+from py_portapack.model.options import (  # noqa: E402, F401 (PACK_ICONS: per i test)
+    PACK_ICON_DEFAULT, PACK_ICONS, Options, pack_icon_file)
 from py_portapack.model.paths import (  # noqa: E402
     detect_layout, initialize_environment)
 
@@ -391,27 +393,21 @@ SUITE_FOLDER_ICONS = {
     'downloads': 'rosso_R.ico',
     'folders': 'oro.ico',
 }
-# 2.0b3 (19/12/2026): la voce "py-PortaPack v<versione>" (informazioni e
-# aggiornamento del pack) ha l'icona del pack, con la lettera e un colore
-# ispirato al nome; viola_pack e' l'icona generale, per un pack senza la sua.
-PACK_ICONS = {
-    'personal': 'rosa_pack_Personal.ico',
-    'essentials': 'menta_pack_Essentials.ico',
-    'standard': 'kraft_pack_Standard.ico',
-    'giga': 'lime_pack_Giga.ico',
-    'forge': 'antracite_pack_Forge.ico',
-}
-PACK_ICON_DEFAULT = 'viola_pack.ico'
+# 2.0b3 (19/12/2026): la voce "py-PortaPack <Pack> v<versione>" (informazioni
+# e aggiornamento del pack) ha l'icona del pack: PACK_ICONS e PACK_ICON_DEFAULT
+# stanno in py_portapack.model.options, perche' dalla 2.0.1 il menu usa la
+# stessa icona per la finestra e la tray (PackName nell'INI del menu).
 
 
 def add_suite_folders(root: MenuNode, layout, version: str, pack_name: str = '') -> None:
     """Dopo i programmi, come in wpp_4.5.1 (winpenpack_it.xml): separatore,
-    Documenti, Download, "Cartelle di py-PortaPack" e "py-PortaPack v<versione>"."""
+    Documenti, Download, "Cartelle di py-PortaPack" e "py-PortaPack v<versione>";
+    dalla 2.0.1 con il nome del pack: "py-PortaPack Essentials v<versione>"."""
     data = layout.data_name
 
     def icon(key: str) -> str:
         if key == 'links':
-            name = PACK_ICONS.get(pack_name.casefold(), PACK_ICON_DEFAULT)
+            name = pack_icon_file(pack_name) or PACK_ICON_DEFAULT
         else:
             name = SUITE_FOLDER_ICONS[key]
         return ntpath.join(data, 'User', layout.names.launcher_dir, 'FolderIcons', name)
@@ -435,7 +431,8 @@ def add_suite_folders(root: MenuNode, layout, version: str, pack_name: str = '')
     for name in ('Backups', 'Bin', 'Documents', 'Downloads', 'Lib', 'User', layout.drive_name):
         folders.add(item(name, ntpath.join(data, name)))
     root.add(folders)
-    links = MenuNode(f'{data} v{version}')
+    title = f'{data} {pack_name}' if pack_name else data
+    links = MenuNode(f'{title} v{version}')
     links.icon_source_path = icon('links')
     for text, url in SUITE_LINKS:
         links.add(item(text, url))
@@ -527,6 +524,9 @@ def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
             raise PackError(f'{name}: {exe} non trovato in {bin_dir}')
         entries.append((category, name, ntpath.join(layout.data_name, 'Bin', name, exe),
                         pack.autorun.get(name, 0)))
+    # 2.0.1: il nome del pack nell'INI del menu, per l'icona della finestra e
+    # della tray (anche nel Personal, che il menu lo crea al primo avvio).
+    Options(layout.menu_ini, target).pack_name = pack.name
     if entries:
         root = build_menu(entries)
         add_suite_folders(root, layout, pack.version, pack.name)
