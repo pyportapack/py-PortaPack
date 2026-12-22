@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 # Parte di py-PortaPack (GPL v3 o successiva): test di tools/make_update.py.
+import contextlib
 import os
 import sys
 import tempfile
 import unittest
+import urllib.error
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -58,6 +60,47 @@ class TestMakeUpdate(unittest.TestCase):
                 self.assertEqual(zf.namelist(), ['update.xml'])
                 with open(xml_path, 'rb') as f:
                     self.assertEqual(zf.read('update.xml'), f.read())
+
+    def test_complete_reads_missing_folders(self):
+        """Il feed generale ha solo i 100 file piu' recenti (22/12/2026)."""
+        general = RSS.replace(b'py-KeePass-1_1.44_win64_rev9.zip', b'py-KeePass-1_launcher_1.4_rev9.source.zip')
+        general = general.replace(b'py-KeePass-1_1.44_win64_rev17.zip', b'note.txt')
+        self.assertEqual(mu.feed_folders(general), {'py-Zen', 'py-Firefox', 'py-KeePass-1'})
+        asked = []
+
+        def read(url):
+            asked.append(url)
+            if url.endswith('py-KeePass-1'):
+                return RSS
+            raise urllib.error.HTTPError(url, 404, 'Not Found', None, None)
+        with open(os.devnull, 'w') as null, contextlib.redirect_stdout(null), \
+                contextlib.redirect_stderr(null):
+            pkgs = mu.latest(mu.complete(mu.parse_rss(general),
+                                         mu.feed_folders(general) | {'py-Notepad++'}, read))
+        self.assertEqual(asked, [mu.RSS_URL + '/py-KeePass-1', mu.RSS_URL + '/py-Notepad%2B%2B'])
+        self.assertEqual([(p.name, p.revision) for p in pkgs],
+                         [('py-Firefox', 18), ('py-KeePass-1', 17), ('py-Zen', 17)])
+
+    def test_read_error_writes_nothing(self):
+        def read(source):
+            if source == mu.RSS_URL:
+                return RSS
+            raise OSError('rete')
+        old, mu.read_rss = mu.read_rss, read
+        try:
+            with tempfile.TemporaryDirectory() as tmp, open(os.devnull, 'w') as null, \
+                    contextlib.redirect_stderr(null):
+                out = os.path.join(tmp, 'out')
+                self.assertEqual(mu.main(['--out', out]), 1)
+                self.assertFalse(os.path.exists(out))
+        finally:
+            mu.read_rss = old
+
+    def test_published_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, zip_path = mu.write(mu.make_xml(mu.latest(mu.parse_rss(RSS))), tmp)
+            with open(zip_path, 'rb') as f:
+                self.assertEqual(mu.published_names(f.read()), {'py-Zen', 'py-Firefox', 'py-KeePass-1'})
 
     def test_main_with_file(self):
         with tempfile.TemporaryDirectory() as tmp:

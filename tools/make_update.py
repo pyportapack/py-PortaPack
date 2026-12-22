@@ -14,6 +14,12 @@ UpgradesController.vb: un RSS 2.0 con un <item> per pacchetto, con <name>,
 pacchetto si prende la revisione piu' alta tra i file di
 py-portapack/files/py-Software/ (feed RSS di SourceForge), senza i .source.zip.
 
+Il feed di SourceForge si ferma ai 100 file piu' recenti: i pacchetti che ne
+sono usciti (quelli della lista gia' pubblicata e le cartelle di cui il feed
+mostra solo altri file) si leggono dal feed della loro cartella. Se una di
+queste letture non riesce lo script si ferma, senza scrivere una lista
+incompleta. Con --rss FILE si usa solo quel file.
+
 Il menu confronta <name> con il testo della voce (py-<Nome>) e segnala la voce
 se <version> o <revision> sono diversi da quelli del launcher installato.
 
@@ -24,9 +30,12 @@ from __future__ import annotations
 
 import argparse
 import email.utils
+import io
 import os
 import re
 import sys
+import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from xml.sax.saxutils import escape
@@ -36,6 +45,7 @@ FOLDER = 'py-Software'
 RSS_URL = f'https://sourceforge.net/projects/{PROJECT}/rss?path=/{FOLDER}'
 FILE_URL = f'https://sourceforge.net/projects/{PROJECT}/files/{FOLDER}/{{name}}/{{file}}/download'
 FOLDER_URL = f'https://sourceforge.net/projects/{PROJECT}/files/{FOLDER}/'
+LIST_URL = f'https://sourceforge.net/projects/{PROJECT}/files/{FOLDER}/update.xml.zip/download'
 GROUP = 'PY-SOFTWARE'               # l'originale usa X-SOFTWARE
 
 PACKAGE_RE = re.compile(r'^(py-.+?)_(.+)_win(?:64|32)_rev(\d+)(_launcher)?\.zip$', re.I)
@@ -58,18 +68,25 @@ CATEGORIES = {
     'py-Firefox': ('Internet', 'Browser'),
     'py-Gajim': ('Internet', 'Instant messaging'),
     'py-Gimp': ('Grafica', 'Editor di immagini'),
+    'py-Git': ('Sviluppo/Web', 'Controllo versione'),
+    'py-Greenshot': ('Utility', 'Cattura screenshot/Attività desktop'),
     'py-Inkscape': ('Grafica', 'Grafica vettoriale'),
+    'py-IrfanView': ('Grafica', 'Visualizzatori di immagini'),
     'py-JPEGView': ('Grafica', 'Visualizzatori di immagini'),
     'py-KeePass-1': ('Sicurezza', 'Gestione password'),
     'py-Kdenlive': ('Multimedia', 'Editor video'),
     'py-Lazarus': ('Sviluppo/Web', 'Ambienti di sviluppo'),
     'py-LibreOffice': ('Ufficio', 'Suite per ufficio'),
     'py-Lightscreen': ('Utility', 'Cattura screenshot/Attività desktop'),
+    'py-Livelet': ('Internet', 'Controllo remoto'),
     'py-MagicMailMonitor': ('Internet', 'E-mail client/E-mail monitor'),
     'py-MameCommander': ('Giochi', 'Emulatori'),
     'py-MPC-HC': ('Multimedia', 'Lettori multimediali'),
+    'py-Notepad++': ('Sviluppo/Web', 'Editor testuali/esadecimali'),
     'py-OBS-Studio': ('Multimedia', 'Registrazione video'),
     'py-PuTTY': ('Internet', 'Controllo remoto'),
+    'py-Python': ('Sviluppo/Web', 'Ambienti di sviluppo'),
+    'py-RegShot': ('Utility', 'Monitoraggio di sistema'),
     'py-SciTE': ('Sviluppo/Web', 'Editor testuali/esadecimali'),
     'py-Supremo': ('Internet', 'Controllo remoto'),
     'py-Terminals': ('Internet', 'Controllo remoto'),
@@ -126,6 +143,47 @@ def parse_rss(data: bytes) -> list[Package]:
         found.append(Package(m.group(1), m.group(2), int(m.group(3)), parts[2],
                              (item.findtext('pubDate') or '').strip()))
     return found
+
+
+def feed_folders(data: bytes) -> set[str]:
+    """Cartelle py-<Nome> viste nel feed, anche solo con file non pacchetto."""
+    import xml.etree.ElementTree as ET
+    names = set()
+    for item in ET.fromstring(data).iter('item'):
+        parts = [p for p in (item.findtext('title') or '').strip().split('/') if p]
+        if len(parts) == 3 and parts[0] == FOLDER and parts[1].startswith('py-'):
+            names.add(parts[1])
+    return names
+
+
+def published_names(data: bytes) -> set[str]:
+    """Nomi dei pacchetti nella lista gia' pubblicata (update.xml.zip)."""
+    import xml.etree.ElementTree as ET
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        root = ET.fromstring(zf.read('update.xml'))
+    return {n for n in ((i.findtext('name') or '').strip() for i in root.iter('item')) if n}
+
+
+def complete(packages: list[Package], names: set[str], read=read_rss) -> list[Package]:
+    """Aggiunge i pacchetti di names che mancano, dal feed della loro cartella."""
+    found = {p.name.casefold() for p in packages}
+    result = list(packages)
+    for name in sorted(names, key=str.casefold):
+        if name.casefold() in found:
+            continue
+        try:
+            extra = parse_rss(read(f'{RSS_URL}/{urllib.parse.quote(name)}'))
+        except urllib.error.HTTPError as exc:
+            if exc.code != 404:                       # 404: cartella tolta
+                raise
+            extra = []
+        if extra:
+            print(f'{name}: fuori dal feed generale, letto dalla sua cartella')
+        else:
+            print(f'[AVVISO] {name}: nessun pacchetto su SourceForge, escluso dalla lista',
+                  file=sys.stderr)
+        result += extra
+    return result
 
 
 def latest(packages: list[Package]) -> list[Package]:
@@ -205,7 +263,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument('--lang', default='it', choices=sorted(TEXTS))
     args = ap.parse_args(argv)
     try:
-        packages = latest(parse_rss(read_rss(args.rss)))
+        data = read_rss(args.rss)
+        packages = parse_rss(data)
+        if re.match(r'https?://', args.rss):
+            packages = complete(packages, feed_folders(data) | published_names(read_rss(LIST_URL)))
+        packages = latest(packages)
     except Exception as exc:                          # rete, XML
         print(f'[ERRORE] {exc}', file=sys.stderr)
         return 1
