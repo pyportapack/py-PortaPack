@@ -428,6 +428,9 @@ class TestM5Window(Suite):
         self.run_remove(dlg, QMessageBox.StandardButton.No)
         self.assertTrue(dlg.removed)
         self.assertFalse(os.path.exists(os.path.join(self.layout.bin_dir, 'Demo')))
+        # Le righe mostrate a gruppi ci sono tutte e la barra arriva in fondo.
+        self.assertEqual(dlg.log.count(), dlg.progress.maximum() + 2)
+        self.assertEqual(dlg.progress.value(), dlg.progress.maximum())
 
     def test_shared_folder_marked(self):
         with open(os.path.join(self.layout.drive_dir, 'py-Demo_D.ini'), 'w') as fh:

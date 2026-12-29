@@ -30,6 +30,7 @@ from __future__ import annotations
 import ntpath
 import os
 import shutil
+import time
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QDialogButtonBox, QFileDialog,
@@ -44,6 +45,7 @@ from .seven_zip import ask_download, no_seven_zip_text
 FORM = 'frmFilesList'
 _PATH = Qt.ItemDataRole.UserRole
 _FOLDER = Qt.ItemDataRole.UserRole + 1
+REFRESH_SECONDS = 0.05      # 2.1: con migliaia di file la finestra non si ridisegna per ognuno
 
 
 def package_path(path: str, proposed: str, wanted: str) -> str:
@@ -106,6 +108,10 @@ class FilesListDialog(QDialog):
         layout.addLayout(row)
 
         self.log = QListWidget()
+        self.log.setUniformItemSizes(True)
+        self.pending: list[str] = []
+        self.done = 0
+        self.refreshed = 0.0
         layout.addWidget(self.log, 1)
         status = QHBoxLayout()
         self.lbl_status = QLabel(f'{mode_text}: {item.text}')
@@ -214,9 +220,24 @@ class FilesListDialog(QDialog):
 
     # --- lavoro -----------------------------------------------------------
     def _say(self, text: str) -> None:
-        self.log.addItem(text.replace('\n', ' '))
+        self.pending.append(text.replace('\n', ' '))
+        self._refresh()
+
+    def _file_done(self, text: str) -> None:
+        """Un file fatto: riga e avanzamento si mostrano a gruppi."""
+        self.done += 1
+        self.pending.append(text.replace('\n', ' '))
+        if time.monotonic() - self.refreshed >= REFRESH_SECONDS:
+            self._refresh()
+
+    def _refresh(self) -> None:
+        self.log.addItems(self.pending)
+        self.pending.clear()
         self.log.setCurrentRow(self.log.count() - 1)
+        if self.done:
+            self.progress.setValue(self.done)
         QApplication.processEvents()
+        self.refreshed = time.monotonic()
 
     def _busy(self, on: bool) -> None:
         self.busy = on
@@ -304,11 +325,11 @@ class FilesListDialog(QDialog):
                                        self.chk_save_property.isChecked(), temp, url)
             self.progress.setMaximum(max(1, len(pairs)))
             self.progress.setValue(0)
+            self.done = 0
             self._say(msg('MSG_START_ZIPPING_FILES', 'Zipping files...'))
 
             def step(f, name):
-                self.progress.setValue(self.progress.value() + 1)
-                self._say(msg('MSG_ZIPPING_FILE', 'Zipped {0} to  {1} ...', f, name))
+                self._file_done(msg('MSG_ZIPPING_FILE', 'Zipped {0} to  {1} ...', f, name))
             if seven:
                 self._say(self.zip_file)
                 self.progress.setMaximum(0)             # 7-Zip non dice a che punto e'
@@ -365,11 +386,11 @@ class FilesListDialog(QDialog):
         self._busy(True)
         self.progress.setMaximum(max(1, len(files)))
         self.progress.setValue(0)
+        self.done = 0
         self._say(msg('MSG_START_DELETING_FILES', 'Deleting files...'))
 
         def step(f):
-            self.progress.setValue(self.progress.value() + 1)
-            self._say(msg('MSG_DELETING_FILE', 'Deleting {0} ...', f))
+            self._file_done(msg('MSG_DELETING_FILE', 'Deleting {0} ...', f))
         try:
             repackage.remove_files(files, layout, step)
         except OSError as exc:
