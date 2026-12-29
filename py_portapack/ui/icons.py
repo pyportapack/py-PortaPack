@@ -32,14 +32,39 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QFileIconProvider, QStyle
 
 from ..model.menu import LeafType, LinkType, MenuComponent, MenuItem, MenuLeaf, MenuNode
+from ..model.options import pack_icon_file
 from ..model.paths import relative_to_absolute
 
 RESOURCES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                          'resources')
 
 
-def app_icon() -> QIcon:
-    """Icona del programma (azzurro_py-PortaPack, copia di icon\\default del repository)."""
+# Icone alternative: nell'exe in resources\FolderIcons (build.bat), dai
+# sorgenti nella cartella alternative-icons del repository.
+FOLDER_ICON_DIRS = (os.path.join(RESOURCES, 'FolderIcons'),
+                    os.path.join(os.path.dirname(os.path.dirname(RESOURCES)), 'alternative-icons'))
+
+
+def pack_icon_path(pack_name: str) -> str:
+    """Percorso dell'icona del pack; vuoto senza pack o se il file manca."""
+    name = pack_icon_file(pack_name)
+    if name:
+        for folder in FOLDER_ICON_DIRS:
+            path = os.path.join(folder, name)
+            if os.path.isfile(path):
+                return path
+    return ''
+
+
+def app_icon(pack_name: str = '') -> QIcon:
+    """Icona del programma (azzurro_py-PortaPack, copia di icon\\default del repository).
+
+    2.0.1: in un pack l'icona del pack, per distinguere quale pack si usa."""
+    path = pack_icon_path(pack_name)
+    if path:
+        icon = QIcon(path)
+        if not icon.isNull():
+            return icon
     return QIcon(os.path.join(RESOURCES, 'default.ico'))
 
 

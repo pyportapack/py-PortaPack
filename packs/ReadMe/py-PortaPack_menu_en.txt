@@ -67,6 +67,27 @@ The same menu comes in two forms:
 ------------
 
 ------
+2.1
+------
+[Add]
+Export software: packages in .7z format, faster and smaller (or .zip, your
+choice), with version, date and time in the name. 7-Zip is the one of py-7Zip;
+without it the menu offers to download 7zr.exe into Lib\7zip, otherwise it
+uses the 7-Zip installed on the PC. Install software accepts .7z files too.
+"Remove this software" in the context menu, next to Install software: it asks
+whether to save a complete package first, and removes the Lib folders too.
+Folders used by other launchers stay unchecked.
+Check upgrades also reports new versions of the menu.
+In the packs the window and tray icon is the pack's own, and the item at the
+bottom of the menu carries its name.
+[Chg]
+The tray search menu has the same top row as the full menu, with the name and
+the Exit button. Next to Exit, in both menus, the wrench opens the
+configuration and the sliders the options: they replace the two items of the
+full menu and the double click on the icon.
+Personal comes only as a single file; Giga also has HeidiSQL and WinHTTrack.
+
+------
 2.0
 ------
 [Mod]

@@ -36,8 +36,8 @@ The project includes:
 - py-Software, the launcher projects, one per program;
 - py-MultiPack, which starts several suites together.
 
-py-PortaPack Menu and py-Launch are independent Python clones of winPenPack Net
-Menu and X-Launcher, born from the idea and the work of the winPenPack project
+py-PortaPack Menu and py-Launch started as independent Python clones of
+winPenPack Net Menu and X-Launcher, from the idea and the work of the winPenPack project
 (http://www.winpenpack.com/). They are not official winPenPack products and are
 not affiliated with the winPenPack Team. By Daniele Lolli (UncleDan) feat.
 Claude Code, checked with automated tests.

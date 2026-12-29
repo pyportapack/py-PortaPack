@@ -18,8 +18,15 @@
 #  IT\), oppure wppConfig.ini per un portatile in Bin\; poi le cartelle
 #  Bin, User, Documents, Backups e Downloads con il nome del programma
 #  ([Setup] AppName del launcher, o la cartella del portatile in Bin\);
-#  per la rimozione anche Cache, per l'esportazione le cartelle di Lib\
-#  (spuntate quelle che l'INI del launcher cita con $Lib$\nome).
+#  per la rimozione anche Cache; poi le cartelle di Lib\: per l'esportazione
+#  tutte (spuntate quelle che l'INI del launcher cita con $Lib$\nome), per la
+#  rimozione (dalla 2.1) solo quelle citate.
+#
+#  2.1: in rimozione le cartelle usate anche da un altro launcher (stesso
+#  AppName, o citate nel suo INI) restano nell'elenco ma senza spunta. Il nome
+#  proposto per il pacchetto e' quello dei py-Software piu' data e ora; il
+#  formato predefinito e' .7z (shell/sevenzip.py), lo zip usa il livello
+#  normale invece del 9, molto piu' lento per pochi MB.
 #
 #  I percorsi sono relativi alla cartella dati (PATH_ROOT): nello zip il
 #  launcher e il suo INI vanno nella radice (EN\ -> English_users\, IT\
@@ -38,8 +45,10 @@
 
 from __future__ import annotations
 
+import datetime
 import ntpath
 import os
+import re
 import stat
 import tempfile
 import zipfile
@@ -91,6 +100,85 @@ def app_name(item: MenuItem, layout: Layout) -> str:
     return rel.split('\\')[0]
 
 
+def package_name(item: MenuItem, layout: Layout,
+                 now: datetime.datetime | None = None) -> str:
+    """Nome proposto, senza estensione: py-<Nome>_<versione>_win64_rev<N>_<data>-<ora>."""
+    cur = layout.root_dir
+    launcher = item.is_launcher_software(cur)
+    name = (ntpath.splitext(ntpath.basename(item.link_absolute(cur)))[0] if launcher
+            else item.text)
+    parts = [name, item_info.software_version(item, cur).strip()]
+    if launcher:
+        bits = re.match(r'\s*(32|64)', item_info.x_system(item, cur))
+        parts.append('win' + bits.group(1) if bits else '')
+        revision = re.sub(r'\D', '', item_info.x_revision(item, cur))
+        parts.append('rev' + revision if revision else '')
+    parts.append((now or datetime.datetime.now()).strftime('%Y%m%d-%H%M'))
+    text = '_'.join(p for p in parts if p)
+    return re.sub(r'[<>:"/\\|?*\x00-\x1f]', '-', text).strip(' .')
+
+
+# Cartelle di primo livello e variabile dell'INI del launcher.
+_FOLDER_VARS = (('bin_dir', 'bin'), ('user_root', 'home'), ('documents_dir', 'doc'),
+                ('backup_root', 'backup'), ('downloads_dir', 'download'),
+                ('cache_root', 'cache'))
+
+
+def _ini_text(path: str, name: str) -> str:
+    """L'INI in minuscolo, con $AppName$ sostituito."""
+    if not os.path.isfile(path):
+        return ''
+    with open(path, 'rb') as fh:
+        text = fh.read().decode('latin-1').lower()
+    return text.replace('$appname$', name.lower())
+
+
+def _cites(text: str, variable: str, folder: str) -> bool:
+    """True se il testo contiene $variable$\\folder (nome intero)."""
+    return re.search(re.escape(f'${variable}$\\{folder.lower()}') + r'(?![\w+-]|\.\w)',
+                     text) is not None
+
+
+def _other_launchers(item: MenuItem, layout: Layout) -> list[tuple[str, str, str]]:
+    """(launcher, AppName, testo dell'INI) degli altri launcher, anche in EN\\ e IT\\."""
+    own = ntpath.basename(item.config_file_name(layout.root_dir)).lower()
+    out = []
+    for folder in ('', 'EN', 'IT'):
+        base = ntpath.join(layout.drive_dir, folder) if folder else layout.drive_dir
+        if not os.path.isdir(base):
+            continue
+        for f in sorted(os.listdir(base), key=str.lower):
+            low = f.lower()
+            if not low.endswith('.ini') or low in (own, 'wppconfig.ini'):
+                continue
+            path = ntpath.join(base, f)
+            app = IniFile(path).key('Setup', 'AppName').strip()
+            out.append((f[:-4], app.lower(), _ini_text(path, app)))
+    return out
+
+
+def shared_folders(item: MenuItem, layout: Layout, name: str) -> dict[str, list[str]]:
+    """Le cartelle del software usate anche da altri launcher: {percorso
+    relativo in minuscolo: [launcher]}."""
+    others = _other_launchers(item, layout)
+    out: dict[str, list[str]] = {}
+
+    def add(folder: str, users: list[str]) -> None:
+        rel = _rel(folder, layout.data_dir).lower()
+        if users and rel:
+            out[rel] = sorted(set(users), key=str.lower)
+    if name:
+        for attr, variable in _FOLDER_VARS:
+            add(ntpath.join(getattr(layout, attr), name),
+                [launcher for launcher, app, text in others
+                 if app == name.lower() or _cites(text, variable, name)])
+    if os.path.isdir(layout.lib_dir):
+        for sub in os.listdir(layout.lib_dir):
+            add(ntpath.join(layout.lib_dir, sub),
+                [launcher for launcher, _app, text in others if _cites(text, 'lib', sub)])
+    return out
+
+
 def _walk_files(folder: str) -> list[str]:
     out = []
     for base, _dirs, files in os.walk(folder):
@@ -99,7 +187,7 @@ def _walk_files(folder: str) -> list[str]:
 
 
 def collect(item: MenuItem, layout: Layout, mode: str, name: str) -> list[Entry]:
-    """Start: i file proposti (spuntati) e, per l'esportazione, le Lib."""
+    """Start: i file proposti (spuntati) e le Lib."""
     cur = layout.root_dir
     if item.link_type(cur) != LinkType.EXECUTABLE:
         raise NotSoftwareError(item.text)
@@ -125,23 +213,27 @@ def collect(item: MenuItem, layout: Layout, mode: str, name: str) -> list[Entry]
             sub = ntpath.join(base, name)
             if os.path.isdir(sub):
                 files.extend(_walk_files(sub))
+    shared = shared_folders(item, layout, name) if mode == REMOVE else {}
     entries: list[Entry] = []
     seen = set()
     for f in files:
         rel = _rel(f, data)
         if rel and os.path.isfile(f) and rel.lower() not in seen:
             seen.add(rel.lower())
-            entries.append(Entry(rel, True))
-    if mode == EXPORT and os.path.isdir(layout.lib_dir):
-        text = ''
-        if os.path.isfile(ini):
-            with open(ini, 'rb') as fh:
-                text = fh.read().decode('latin-1').lower()
+            top = '\\'.join(rel.lower().split('\\')[:2])
+            entries.append(Entry(rel, top not in shared))
+    if os.path.isdir(layout.lib_dir):
+        text = _ini_text(ini, name)
         for sub in sorted(os.listdir(layout.lib_dir), key=str.lower):
             full = ntpath.join(layout.lib_dir, sub)
             if os.path.isdir(full):
-                wanted = ('$lib$\\' + ntpath.splitext(sub)[0].lower()) in text
-                entries.append(Entry(_rel(full, data), wanted, folder=True))
+                rel = _rel(full, data)
+                wanted = _cites(text, 'lib', sub)
+                if mode == EXPORT:
+                    wanted = wanted or ('$lib$\\' + ntpath.splitext(sub)[0].lower()) in text
+                elif not wanted:
+                    continue
+                entries.append(Entry(rel, wanted and rel.lower() not in shared, folder=True))
     return entries
 
 
@@ -223,11 +315,18 @@ def zip_list(item: MenuItem, layout: Layout, files: list[str], save_property: bo
 
 def create_package(target: str, entries: list[tuple[str, str]],
                    step: Callable[[str, str], None] = lambda f, n: None) -> None:
-    """CreatePackage (livello 9)."""
-    with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-        for f, name in entries:
-            step(f, name)
-            zf.write(f, name.replace('\\', '/'))
+    """CreatePackage (livello normale). target si scrive solo alla fine: con
+    un errore resta com'era."""
+    part = target + '.part'
+    try:
+        with zipfile.ZipFile(part, 'w', zipfile.ZIP_DEFLATED, strict_timestamps=False) as zf:
+            for f, name in entries:
+                step(f, name)
+                zf.write(f, name.replace('\\', '/'))
+        os.replace(part, target)
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
 
 
 def remove_files(files: list[str], layout: Layout,
@@ -253,6 +352,17 @@ def remove_files(files: list[str], layout: Layout,
             except OSError:
                 break
             folder = ntpath.dirname(folder)
+    # 2.1: anche le sottocartelle gia' vuote delle cartelle da cui si e' tolto qualcosa.
+    tops = {'\\'.join(_rel(f, layout.data_dir).split('\\')[:2]) for f in files}
+    for top in tops:
+        full = ntpath.join(layout.data_dir, top)
+        if '\\' not in top or not os.path.isdir(full):
+            continue
+        for base, _dirs, _files in os.walk(full, topdown=False):
+            try:
+                os.rmdir(base)
+            except OSError:
+                pass
 
 
 def new_temp_dir() -> str:

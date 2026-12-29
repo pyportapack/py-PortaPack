@@ -64,7 +64,11 @@ Il risultato, nella cartella dei pack (o --out):
     py-PortaPack_<Nome>_<Version>_win64.zip    lo stesso, compresso
 
 Con la build onedir del menu (--menu dist\\onedir\\py-PortaPack.exe) il nome
-diventa py-PortaPack_<Nome>_<Version>_onedir_win64.
+diventa py-PortaPack_<Nome>_<Version>_onedir_win64. Personal si costruisce solo
+con il menu onefile (dalla 2.1).
+
+Dalla 2.1 uno zip piu' grande di 475 MiB si divide da solo anche in volumi, in
+<out>\\split\\ (--no-split per non farlo).
 
 I pacchetti sono gli zip di build_custom di py-Launch
 (py-<Nome>_<versione>_win64|win32_rev<N>[_launcher].zip, senza i .source.zip):
@@ -89,6 +93,7 @@ Opzioni:
   --no-zip         crea solo la cartella
   --out DIR        cartella di uscita (predefinita py-PortaPack\\ del progetto,
                    senza progetto dist\\packs del repository)
+  --no-split       non dividere gli zip oltre 475 MiB
   --split [MIB]    zip diviso in volumi di al massimo MIB MiB (predefiniti
                    475, sotto il limite di 476,8 MiB del caricamento web di
                    SourceForge), in <out>\\split\\: <nome>.z01, .z02, ...,
@@ -120,6 +125,8 @@ import zip_split  # noqa: E402
 from py_portapack import VERSION  # noqa: E402
 from py_portapack.model.menu import MenuItem, MenuNode, MenuSeparator  # noqa: E402
 from py_portapack.model.menu_xml import save_menu  # noqa: E402
+from py_portapack.model.options import (  # noqa: E402, F401 (PACK_ICONS: per i test)
+    PACK_ICON_DEFAULT, PACK_ICONS, Options, pack_icon_file)
 from py_portapack.model.paths import (  # noqa: E402
     detect_layout, initialize_environment)
 
@@ -391,27 +398,21 @@ SUITE_FOLDER_ICONS = {
     'downloads': 'rosso_R.ico',
     'folders': 'oro.ico',
 }
-# 2.0b3 (19/12/2026): la voce "py-PortaPack v<versione>" (informazioni e
-# aggiornamento del pack) ha l'icona del pack, con la lettera e un colore
-# ispirato al nome; viola_pack e' l'icona generale, per un pack senza la sua.
-PACK_ICONS = {
-    'personal': 'rosa_pack_Personal.ico',
-    'essentials': 'menta_pack_Essentials.ico',
-    'standard': 'kraft_pack_Standard.ico',
-    'giga': 'lime_pack_Giga.ico',
-    'forge': 'antracite_pack_Forge.ico',
-}
-PACK_ICON_DEFAULT = 'viola_pack.ico'
+# 2.0b3 (19/12/2026): la voce "py-PortaPack <Pack> v<versione>" (informazioni
+# e aggiornamento del pack) ha l'icona del pack: PACK_ICONS e PACK_ICON_DEFAULT
+# stanno in py_portapack.model.options, perche' dalla 2.0.1 il menu usa la
+# stessa icona per la finestra e la tray (PackName nell'INI del menu).
 
 
 def add_suite_folders(root: MenuNode, layout, version: str, pack_name: str = '') -> None:
     """Dopo i programmi, come in wpp_4.5.1 (winpenpack_it.xml): separatore,
-    Documenti, Download, "Cartelle di py-PortaPack" e "py-PortaPack v<versione>"."""
+    Documenti, Download, "Cartelle di py-PortaPack" e "py-PortaPack v<versione>";
+    dalla 2.0.1 con il nome del pack: "py-PortaPack Essentials v<versione>"."""
     data = layout.data_name
 
     def icon(key: str) -> str:
         if key == 'links':
-            name = PACK_ICONS.get(pack_name.casefold(), PACK_ICON_DEFAULT)
+            name = pack_icon_file(pack_name) or PACK_ICON_DEFAULT
         else:
             name = SUITE_FOLDER_ICONS[key]
         return ntpath.join(data, 'User', layout.names.launcher_dir, 'FolderIcons', name)
@@ -435,7 +436,8 @@ def add_suite_folders(root: MenuNode, layout, version: str, pack_name: str = '')
     for name in ('Backups', 'Bin', 'Documents', 'Downloads', 'Lib', 'User', layout.drive_name):
         folders.add(item(name, ntpath.join(data, name)))
     root.add(folders)
-    links = MenuNode(f'{data} v{version}')
+    title = f'{data} {pack_name}' if pack_name else data
+    links = MenuNode(f'{title} v{version}')
     links.icon_source_path = icon('links')
     for text, url in SUITE_LINKS:
         links.add(item(text, url))
@@ -448,17 +450,23 @@ def add_suite_folders(root: MenuNode, layout, version: str, pack_name: str = '')
 
 def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
           menu_exe: str | None = None, skip_missing: bool = False,
-          make_zip: bool = True, log=print, split: int | None = None) -> str:
+          make_zip: bool = True, log=print, split: int | None = None,
+          auto_split: int | None = None) -> str:
     """Crea il pack e restituisce la cartella (o lo zip, se make_zip).
 
     split: dimensione massima dei volumi in byte; restituisce l'ultimo
     volume (<out>\\split\\<nome>.zip). Se <out>\\<nome>.zip esiste gia' lo
-    verifica e lo divide senza ricostruire il pack."""
+    verifica e lo divide senza ricostruire il pack.
+    auto_split (2.1): crea lo zip intero e, se supera questa dimensione, anche
+    i volumi; restituisce l'ultimo volume, oppure lo zip se basta."""
     runtime = None
     if menu_exe:
         runtime = os.path.join(os.path.dirname(os.path.abspath(menu_exe)), MENU_RUNTIME)
         if not os.path.isdir(runtime):
             runtime = None
+    if runtime and pack.name == 'Personal':
+        raise PackError('Personal si costruisce solo con il menu onefile (dalla 2.1); '
+                        'la forma onedir e\' solo per --menu-package')
     target = os.path.join(out_dir, pack.file_name(onedir=runtime is not None))
     if split:
         split_base = os.path.join(out_dir, SPLIT_DIR, os.path.basename(target))
@@ -527,6 +535,9 @@ def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
             raise PackError(f'{name}: {exe} non trovato in {bin_dir}')
         entries.append((category, name, ntpath.join(layout.data_name, 'Bin', name, exe),
                         pack.autorun.get(name, 0)))
+    # 2.0.1: il nome del pack nell'INI del menu, per l'icona della finestra e
+    # della tray (anche nel Personal, che il menu lo crea al primo avvio).
+    Options(layout.menu_ini, target).pack_name = pack.name
     if entries:
         root = build_menu(entries)
         add_suite_folders(root, layout, pack.version, pack.name)
@@ -551,6 +562,13 @@ def build(pack: Pack, out_dir: str, packages_dir: str | None = None,
                 zf.write(folder, rel + '/')          # cartelle vuote della struttura
             for f in sorted(files):
                 zf.write(os.path.join(folder, f), os.path.join(rel, f))
+    if auto_split:
+        split_base = os.path.join(out_dir, SPLIT_DIR, os.path.basename(target))
+        if os.path.getsize(zip_path) > auto_split:
+            log('Divisione in volumi')
+            os.makedirs(os.path.dirname(split_base), exist_ok=True)
+            return _check_volumes(zip_split.split_zip(zip_path, split_base, auto_split), log)
+        zip_split.remove_volumes(split_base)        # di una build precedente piu' grande
     return zip_path
 
 
@@ -630,10 +648,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument('--out', default=None)
     ap.add_argument('--split', '-split', nargs='?', type=float, metavar='MIB',
                     const=zip_split.DEFAULT_VOLUME_SIZE / MIB)
+    ap.add_argument('--no-split', action='store_true')
     args = ap.parse_args(argv)
     try:
         if args.split is not None and args.no_zip:
             raise PackError('--split e --no-zip insieme non hanno senso')
+        if args.split is not None and args.no_split:
+            raise PackError('--split e --no-split insieme non hanno senso')
         if args.split is not None and args.split <= 0:
             raise PackError('--split: la dimensione deve essere positiva')
         split = int(args.split * MIB) if args.split is not None else None
@@ -657,7 +678,8 @@ def main(argv: list[str] | None = None) -> int:
             raise PackError(f'{menu} non trovato')
         result = build(pack, os.path.abspath(args.out or default_out_dir()),
                        args.packages or default_packages_dir(), menu,
-                       args.skip_missing, not args.no_zip, split=split)
+                       args.skip_missing, not args.no_zip, split=split,
+                       auto_split=None if args.no_split else zip_split.DEFAULT_VOLUME_SIZE)
     except (PackError, OSError, configparser.Error, zipfile.BadZipFile,
             zip_split.SplitError) as exc:
         print(f'[ERRORE] {exc}', file=sys.stderr)

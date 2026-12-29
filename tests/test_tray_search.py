@@ -6,10 +6,11 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 try:
     os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtCore import QPoint, QRect, QSize, Qt
     from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 except ImportError:                     # pragma: no cover
     QApplication = None
@@ -99,15 +100,38 @@ class TestTrayClicks(unittest.TestCase):
         self.assertTrue(self.win.tray_search.isVisible())
         self.assertEqual(self.win.tray_search.search.text(), '')
 
-    def test_left_click_opens_menu_at_once_double_click_closes_it(self):
+    def test_left_click_opens_menu_at_once_double_click_does_nothing(self):
+        """2.1: niente doppio clic, la configurazione si apre dal menu."""
         shown = []
         self.win.do_show = lambda: shown.append(True)
         self.win.options.action_click_left = ACTION_CLICK_SHOW_MENU
         self.win.tray_activated(QSystemTrayIcon.ActivationReason.Trigger)
         self.assertTrue(self.win.tray_menu.isVisible())          # senza attese
         self.win.tray_activated(QSystemTrayIcon.ActivationReason.DoubleClick)
-        self.assertFalse(self.win.tray_menu.isVisible())
-        self.assertEqual(shown, [True])
+        self.assertTrue(self.win.tray_menu.isVisible())
+        self.assertFalse(self.win.tray_search.isVisible())
+        self.assertEqual(shown, [])
+        self.win.tray_menu.hide()
+
+    def test_menus_stay_above_the_taskbar(self):
+        """I menu restano nell'area libera, anche aperti dall'angolo in basso."""
+        from py_portapack.ui import main_window, tray_search
+        area = QRect(0, 0, 1920, 1032)
+        screen = mock.Mock()
+        screen.availableGeometry.return_value = area
+        size = QSize(380, 600)
+        with mock.patch.object(tray_search, 'QGuiApplication') as app:
+            app.screenAt.return_value = screen
+            for x, y in ((10, 10), (1620, 954), (1919, 1079), (900, 500)):
+                rect = QRect(tray_search.popup_position(QPoint(x, y), size), size)
+                self.assertTrue(area.contains(rect), (x, y, rect))
+        self.win.options.action_click_left = ACTION_CLICK_SHOW_MENU
+        with mock.patch.object(main_window, 'popup_position',
+                               return_value=QPoint(7, 9)) as position:
+            self.win.tray_activated(QSystemTrayIcon.ActivationReason.Trigger)
+        self.assertEqual(self.win.tray_menu.pos(), QPoint(7, 9))
+        position.assert_called_once()
+        self.win.tray_menu.hide()
 
     def test_swap_clicks(self):
         self.win.options.action_click_left = ACTION_CLICK_SHOW_MENU
@@ -123,7 +147,7 @@ class TestTrayClicks(unittest.TestCase):
     def test_exit_is_power_button_on_top(self):
         """2.0b4: Esci e' il tasto di accensione in alto a destra nei due menu,
         solo icona, con il suggerimento nella lingua del menu."""
-        from PySide6.QtWidgets import QToolButton, QWidgetAction
+        from PySide6.QtWidgets import QLabel, QToolButton, QWidgetAction
         from py_portapack.ui.tray_search import EXIT_SIZE
         menu = self.win.tray_menu
         self.assertIn('border-radius', menu.styleSheet())
@@ -142,11 +166,19 @@ class TestTrayClicks(unittest.TestCase):
             self.assertFalse(b.icon().isNull())
             self.assertEqual(b.toolTip(), self.win.t('tsmNotifyExit', 'Exit'))
             self.assertEqual((b.width(), b.height()), (EXIT_SIZE, EXIT_SIZE))
-        # Nel menu di ricerca sta sulla riga della casella, a destra.
+        # 2.1: la stessa riga in cima ai due menu; nella ricerca la casella sta
+        # sotto, a tutta larghezza.
         popup.open_at(QPoint(100, 100))
+        self.app.processEvents()
         self.assertTrue(popup_button.isVisible())
-        self.assertEqual(popup_button.y(), popup.search.y() + (popup.search.height() - EXIT_SIZE) // 2)
-        self.assertGreater(popup_button.x(), popup.search.x() + popup.search.width() - 1)
+        titles = [w.findChild(QLabel, 'lblTrayTitle').text()
+                  for w in (acts[0].defaultWidget(), popup.header)]
+        self.assertEqual(titles, ['py-PortaPack'] * 2)
+        self.assertLess(popup.header.geometry().bottom(), popup.search.y())
+        self.assertEqual((popup.search.x(), popup.search.width()),
+                         (popup.header.x(), popup.header.width()))
+        self.assertGreaterEqual(popup.search.height(), popup.search.sizeHint().height())
+        self.assertLess(popup.search.geometry().bottom(), popup.height())
         quit_calls = []
         popup.on_exit = lambda: quit_calls.append(True)
         popup_button.click()
@@ -159,6 +191,31 @@ class TestTrayClicks(unittest.TestCase):
         button.click()
         self.assertEqual(quit_calls, [True, True])
         self.assertFalse(menu.isVisible())
+
+    def test_config_and_options_buttons(self):
+        """2.1: chiave inglese e cursori accanto a Esci, uguali nei due menu."""
+        opened = []
+        self.win.do_show = lambda: opened.append('config')
+        self.win.show_options = lambda: opened.append('options')
+        menu, popup = self.win.tray_menu, self.win.tray_search
+        rows = ((menu, self.win.tray_config_button, self.win.tray_options_button,
+                 self.win.tray_exit_button, menu.popup),
+                (popup, popup.config_button, popup.options_button, popup.exit_button,
+                 popup.open_at))
+        for window, config, options, exit_button, show in rows:
+            self.assertEqual([config.toolTip(), options.toolTip()], ['Configurazione', 'Opzioni'])
+            for button, what in ((config, 'config'), (options, 'options')):
+                show(QPoint(100, 100))
+                self.app.processEvents()
+                self.assertLess(config.x(), options.x())
+                self.assertLess(options.x(), exit_button.x())
+                self.assertEqual(button.y(), exit_button.y())
+                self.assertFalse(button.icon().isNull())
+                button.click()
+                self.assertFalse(window.isVisible())
+                self.app.processEvents()
+                self.assertEqual(opened.pop(), what)
+                self.assertEqual(opened, [])
 
     def test_menus_same_width(self):
         """2.0b4: il menu completo e' largo come il menu di ricerca."""

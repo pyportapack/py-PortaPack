@@ -74,6 +74,26 @@ ACTION_CLICK_NONE = 0
 ACTION_CLICK_SHOW_WINDOW = 1
 ACTION_CLICK_SHOW_MENU = 2
 
+# 2.0b3 (19/12/2026): ogni pack ha la sua icona, con la lettera e un colore
+# ispirato al nome; viola_pack e' l'icona generale, per un pack senza la sua.
+# 2.0.1 (21/12/2026): la stessa icona e' anche l'icona della finestra e,
+# se l'utente non ne ha scelta una (TrayIconPath), quella della tray.
+PACK_ICONS = {
+    'personal': 'rosa_pack_Personal.ico',
+    'essentials': 'menta_pack_Essentials.ico',
+    'standard': 'kraft_pack_Standard.ico',
+    'giga': 'lime_pack_Giga.ico',
+    'forge': 'antracite_pack_Forge.ico',
+}
+PACK_ICON_DEFAULT = 'viola_pack.ico'
+
+
+def pack_icon_file(pack_name: str) -> str:
+    """Nome del file dell'icona del pack (in FolderIcons); vuoto senza pack."""
+    if not pack_name:
+        return ''
+    return PACK_ICONS.get(pack_name.casefold(), PACK_ICON_DEFAULT)
+
 
 def ui_language() -> str:
     """CurrentUICulture.TwoLetterISOLanguageName (lingua dell'interfaccia di Windows)."""
@@ -351,6 +371,16 @@ class Options:
     def tray_icon_path(self, value: str):
         self.ini.set_key(SECTION_SETTINGS, 'TrayIconPath',
                          absolute_to_relative(value, self.current_dir))
+
+    @property
+    def pack_name(self) -> str:
+        """2.0.1: nome del pack (Personal, Essentials...), scritto da build_pack;
+        vuoto per il menu da solo. Sceglie l'icona della finestra e della tray."""
+        return self.ini.key(SECTION_SETTINGS, 'PackName', '')
+
+    @pack_name.setter
+    def pack_name(self, value: str):
+        self.ini.set_key(SECTION_SETTINGS, 'PackName', value)
 
     # ---------------- Option Varie - Lingua ------------------------------
     @property

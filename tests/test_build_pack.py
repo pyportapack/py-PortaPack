@@ -14,6 +14,7 @@ import build_pack as bp  # noqa: E402
 import zip_split  # noqa: E402
 from py_portapack.model.menu import MenuItem, MenuNode, MenuSeparator  # noqa: E402
 from py_portapack.model.menu_xml import load_menu  # noqa: E402
+from py_portapack.model.options import Options  # noqa: E402
 
 
 def make_package(folder, name, version='1.0', rev=1, launcher=False, extra=None):
@@ -78,7 +79,8 @@ class TestPackIni(unittest.TestCase):
                          [s for s in packs['Standard'].software if s[0] not in only_std]
                          + [('py-VSCodium', 'Sviluppo/Web'), ('py-OBS-Studio', 'Multimedia'),
                             ('py-Kdenlive', 'Multimedia'), ('py-Zen', 'Internet'),
-                            ('py-Inkscape', 'Grafica')])
+                            ('py-Inkscape', 'Grafica'), ('py-HeidiSQL', 'Sviluppo/Web'),
+                            ('py-WinHTTrack', 'Internet')])
         self.assertEqual([n for n, _, _ in packs['Giga'].portable],
                          ['KeePassXC', 'SumatraPDF'])
         self.assertEqual(packs['Giga'].autorun, {})
@@ -159,6 +161,9 @@ class TestBuild(unittest.TestCase):
             self.assertTrue(os.path.isdir(os.path.join(data, sub)), sub)
         with open(os.path.join(data, 'py-Drive', 'py-Launch.cfg'), 'rb') as f:
             self.assertTrue(f.read().startswith(b'[Setup]\r\n'))
+        # 2.0.1: anche senza programmi il nome del pack e' nell'INI del menu.
+        ini = Options(os.path.join(data, 'User', 'py-portapack_launcher', 'py-PortaPack.ini'), target)
+        self.assertTrue(ini.pack_name)
         # Senza programmi niente menu: lo crea il menu al primo avvio.
         self.assertFalse(os.path.exists(os.path.join(
             data, 'User', 'py-portapack_launcher', 'py-portapack.xml')))
@@ -187,7 +192,11 @@ class TestBuild(unittest.TestCase):
         rest = doc.root.children[2:]
         self.assertIsInstance(rest[0], MenuSeparator)
         self.assertEqual([c.text for c in rest[1:]],
-                         ['Documenti', 'Download', 'Cartelle di py-PortaPack', 'py-PortaPack v9'])
+                         ['Documenti', 'Download', 'Cartelle di py-PortaPack',
+                          'py-PortaPack Prova v9'])
+        # 2.0.1: il nome del pack nell'INI del menu (icona della finestra e della tray).
+        ini = Options(os.path.join(data, 'User', 'py-portapack_launcher', 'py-PortaPack.ini'), target)
+        self.assertEqual(ini.pack_name, 'Prova')
         self.assertEqual(rest[1].link, 'py-PortaPack\\Documents')
         self.assertTrue(rest[1].is_not_on_mru)
         icons = 'py-PortaPack\\User\\py-portapack_launcher\\FolderIcons\\'
@@ -387,7 +396,30 @@ class TestBuild(unittest.TestCase):
         with self.assertRaises(zip_split.SplitError):
             zip_split.verify_split(last)
 
+    def test_auto_split(self):
+        """2.1: i volumi escono da soli quando lo zip e' troppo grande."""
+        self.big_package()
+        whole = os.path.join(self.out, 'py-PortaPack_Prova_9_win64.zip')
+        last = self.build(self.pack([('py-Zen', '')]), make_zip=True, auto_split=100_000)
+        self.assertEqual(last, os.path.join(self.out, 'split', 'py-PortaPack_Prova_9_win64.zip'))
+        self.assertGreaterEqual(len(self.volumes()), 4)
+        with zipfile.ZipFile(whole) as zf:
+            self.assertEqual(zip_split.verify_split(last), len(zf.infolist()))
+        # Se lo zip basta, niente volumi (nemmeno quelli di prima).
+        self.assertEqual(self.build(self.pack([('py-Zen', '')]), make_zip=True,
+                                    auto_split=500_000_000), whole)
+        self.assertEqual(self.volumes(), [])
+
+    def test_personal_only_onefile(self):
+        build = os.path.join(self.tmp.name, 'onedir')
+        os.makedirs(os.path.join(build, 'py-PortaPack-runtime'))
+        exe = os.path.join(build, 'py-PortaPack.exe')
+        with open(exe, 'wb') as f:
+            f.write(b'MZ')
+        self.assertEqual(bp.main(['Personal', '--menu', exe, '--out', self.out]), 1)
+
     def test_split_cli_options(self):
+        self.assertEqual(bp.main(['Personal', '--split', '--no-split', '--out', self.out]), 1)
         self.assertEqual(bp.main(['Personal', '--split', '--no-zip', '--out', self.out]), 1)
         self.assertEqual(bp.main(['Personal', '--split', '0', '--out', self.out]), 1)
 

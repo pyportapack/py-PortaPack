@@ -21,6 +21,10 @@
 #  di accensione dei telecomandi, solo icona, in alto a destra in tutti e due
 #  i menu, con il suggerimento nella lingua del menu. I due menu (e i
 #  sottomenu) sono sempre larghi uguale: il 20% dello schermo (max_menu_width).
+#  2.1: anche il menu di ricerca ha in cima la riga con il nome e Esci
+#  (menu_header), uguale a quella del menu completo; la casella sta sotto.
+#  Accanto a Esci, in tutti e due, la chiave inglese apre la configurazione e
+#  i cursori le opzioni (nel menu completo sostituiscono le due voci).
 # ------------------------------------------------------------------------------
 """SearchPopup: il menu con casella di ricerca del clic destro sulla tray, e la
 grafica comune con il menu del clic sinistro."""
@@ -29,9 +33,9 @@ from __future__ import annotations
 
 from typing import Callable, Iterable
 
-from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt
+from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import (QColor, QCursor, QFontMetrics, QGuiApplication, QIcon, QKeyEvent, QPainter,
-                           QPalette, QPen, QPixmap)
+                           QPainterPath, QPalette, QPen, QPixmap)
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMenu, QToolButton, QVBoxLayout, QWidget)
 
@@ -45,8 +49,10 @@ MIN_WIDTH = 260
 MAX_ROWS = 18
 # Spazio di icona, margini e barra di scorrimento oltre al testo (pixel).
 EXTRA_WIDTH = 64
-# Lato del tasto Esci (accensione), in entrambi i menu (pixel).
+# Lato dei tasti in cima (configurazione, opzioni, Esci) nei due menu (pixel).
 EXIT_SIZE = 28
+# Il nome nella riga in cima ai due menu.
+TRAY_TITLE = 'py-PortaPack'
 # Rosso del simbolo di accensione, come sui telecomandi.
 POWER_COLOR = '#E81123'
 
@@ -67,11 +73,70 @@ def power_icon(color: str = POWER_COLOR, size: int = 64) -> QIcon:
     return QIcon(pix)
 
 
+def wrench_icon(color: QColor, size: int = 64) -> QIcon:
+    """La chiave inglese della configurazione, inclinata, con l'apertura in alto a destra."""
+    pix = QPixmap(size, size)
+    pix.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.translate(size / 2, size / 2)
+    p.rotate(45)
+    p.scale(size, size)
+    head, notch, handle, hole = (QPainterPath() for _ in range(4))
+    head.addEllipse(QRectF(-0.24, -0.52, 0.48, 0.48))
+    notch.addRect(QRectF(-0.10, -0.60, 0.20, 0.34))
+    handle.addRoundedRect(QRectF(-0.10, -0.16, 0.20, 0.66), 0.10, 0.10)
+    hole.addEllipse(QRectF(-0.04, 0.36, 0.08, 0.08))
+    p.fillPath(head.subtracted(notch).united(handle).subtracted(hole), color)
+    p.end()
+    return QIcon(pix)
+
+
+def sliders_icon(color: QColor, size: int = 64) -> QIcon:
+    """I tre cursori delle opzioni."""
+    pix = QPixmap(size, size)
+    pix.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    for y, knob in ((0.24, 0.66), (0.50, 0.34), (0.76, 0.58)):
+        p.setPen(QPen(color, size * 0.08, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawLine(QPoint(int(size * 0.14), int(size * y)), QPoint(int(size * 0.86), int(size * y)))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(color)
+        r = size * 0.11
+        p.drawEllipse(QRectF(size * knob - r, size * y - r, 2 * r, 2 * r))
+    p.end()
+    return QIcon(pix)
+
+
 def make_exit_button(parent: QWidget, tooltip: str, on_click: Callable[[], None]) -> QToolButton:
     """Il tasto Esci dei due menu della tray: solo l'icona di accensione, in
     alto a destra, con il suggerimento nella lingua del menu."""
+    return make_header_button(parent, power_icon(), tooltip, on_click)
+
+
+def make_config_buttons(parent: QWidget, close: Callable[[], object],
+                        config: tuple[str, Callable[[], None]],
+                        options: tuple[str, Callable[[], None]]) -> list[QToolButton]:
+    """2.1: la chiave inglese (configurazione) e i cursori (opzioni), dati come
+    (suggerimento, azione). Prima si chiude il menu, poi parte l'azione."""
+    color = parent.palette().color(QPalette.ColorRole.Text)
+
+    def after_close(action: Callable[[], None]) -> Callable[[], None]:
+        def run() -> None:
+            close()
+            QTimer.singleShot(0, action)
+        return run
+    return [make_header_button(parent, icon, tip, after_close(action))
+            for icon, (tip, action) in ((wrench_icon(color), config),
+                                        (sliders_icon(color), options))]
+
+
+def make_header_button(parent: QWidget, icon: QIcon, tooltip: str,
+                       on_click: Callable[[], None]) -> QToolButton:
+    """Un tasto della riga in cima ai due menu: solo icona, con il suggerimento."""
     button = QToolButton(parent)
-    button.setIcon(power_icon())
+    button.setIcon(icon)
     button.setIconSize(QSize(18, 18))
     button.setFixedSize(EXIT_SIZE, EXIT_SIZE)
     button.setAutoRaise(True)
@@ -82,17 +147,19 @@ def make_exit_button(parent: QWidget, tooltip: str, on_click: Callable[[], None]
     return button
 
 
-def menu_header(parent: QWidget, title: str, button: QToolButton) -> QWidget:
-    """La riga in cima al menu completo: il nome a sinistra, Esci a destra."""
+def menu_header(parent: QWidget, title: str, *buttons: QToolButton) -> QWidget:
+    """La riga in cima ai due menu: il nome a sinistra, i tasti a destra."""
     header = QWidget(parent)
     row = QHBoxLayout(header)
     row.setContentsMargins(10, 2, 2, 2)
+    row.setSpacing(2)
     label = QLabel(title, header)
     label.setObjectName('lblTrayTitle')
     label.setEnabled(False)                       # testo attenuato, come un titolo
     row.addWidget(label)
     row.addStretch(1)
-    row.addWidget(button)
+    for button in buttons:
+        row.addWidget(button)
     return header
 
 
@@ -141,6 +208,20 @@ def max_menu_width(widget: QWidget | None = None, pos: QPoint | None = None) -> 
         screen = QGuiApplication.primaryScreen()
     width = screen.availableGeometry().width() if screen is not None else 1280
     return max(MIN_WIDTH, int(width * MAX_SCREEN_FRACTION))
+
+
+def popup_position(anchor: QPoint, size: QSize) -> QPoint:
+    """Come un menu: sopra/sinistra del cursore se in basso a destra non c'e'
+    posto. Resta nell'area libera dello schermo, senza finire sotto la barra
+    delle applicazioni."""
+    screen = QGuiApplication.screenAt(anchor) or QGuiApplication.primaryScreen()
+    area = screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
+    x, y = anchor.x(), anchor.y()
+    if x + size.width() > area.right():
+        x = max(area.left(), x - size.width())
+    if y + size.height() > area.bottom():
+        y = max(area.top(), min(y, area.bottom() + 1) - size.height())
+    return QPoint(x, y)
 
 
 def fit_text(text: str, metrics: QFontMetrics, max_text_width: int) -> str:
@@ -201,7 +282,9 @@ class SearchPopup(QFrame):
                  icon_for: Callable[[MenuLeaf], QIcon],
                  run: Callable[[MenuLeaf], None],
                  placeholder: str = 'Search', parent: QWidget | None = None,
-                 exit_text: str = 'Exit', on_exit: Callable[[], None] | None = None):
+                 exit_text: str = 'Exit', on_exit: Callable[[], None] | None = None,
+                 config: tuple[str, Callable[[], None]] | None = None,
+                 options: tuple[str, Callable[[], None]] | None = None):
         super().__init__(parent, Qt.WindowType.Popup)
         self.setObjectName('traySearchPopup')
         self.setFrameShape(QFrame.Shape.StyledPanel)
@@ -218,17 +301,26 @@ class SearchPopup(QFrame):
         self.search.setPlaceholderText(placeholder)
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.refresh)
-        # 2.0b4: Esci e' il tasto di accensione a destra della casella.
+        # 2.1: in cima la stessa riga del menu completo, poi la casella.
         self.on_exit = on_exit
-        top = QHBoxLayout()
-        top.setContentsMargins(0, 0, 0, 0)
-        top.setSpacing(4)
-        top.addWidget(self.search, 1)
         self.exit_button = make_exit_button(self, exit_text, self._exit)
         self.exit_button.setObjectName('tsmSearchExit')
         self.exit_button.setVisible(on_exit is not None)
-        top.addWidget(self.exit_button)
-        box.addLayout(top)
+        buttons = []
+        if config is not None and options is not None:
+            buttons = make_config_buttons(self, self.close, config, options)
+            self.config_button, self.options_button = buttons
+            self.config_button.setObjectName('tsmSearchConfig')
+            self.options_button.setObjectName('tsmSearchOptions')
+        self.header = menu_header(self, TRAY_TITLE, *buttons, self.exit_button)
+        box.addWidget(self.header)
+        self.header_line = QFrame(self)
+        self.header_line.setFixedHeight(1)
+        text = self.palette().color(QPalette.ColorRole.Text)
+        self.header_line.setStyleSheet(
+            f'background: rgba({text.red()}, {text.green()}, {text.blue()}, 40);')
+        box.addWidget(self.header_line)
+        box.addWidget(self.search)
         self.list = QListWidget(self)
         self.list.setObjectName('lstTraySearch')
         self.list.setFrameShape(QFrame.Shape.NoFrame)
@@ -275,8 +367,9 @@ class SearchPopup(QFrame):
     def _resize(self, width: int) -> None:
         rows = min(self.list.count(), MAX_ROWS)
         row_h = max(self.list.sizeHintForRow(0), 18) if rows else 0
-        height = max(self.search.sizeHint().height(),
-                     EXIT_SIZE if self.on_exit is not None else 0) + 12
+        # Riga del nome, separatore e casella, con gli spazi tra loro.
+        height = (self.header.sizeHint().height() + 4 + 1 + 4
+                  + self.search.sizeHint().height() + 12)
         if rows:
             height += rows * row_h + 2 * self.list.frameWidth() + 4
         self.setFixedSize(width, height)
@@ -284,15 +377,7 @@ class SearchPopup(QFrame):
             self.move(self._position(QSize(width, height)))
 
     def _position(self, size: QSize) -> QPoint:
-        """Come un menu: sopra/sinistra del cursore se in basso a destra non c'e' posto."""
-        screen = QGuiApplication.screenAt(self.anchor) or QGuiApplication.primaryScreen()
-        area = screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
-        x, y = self.anchor.x(), self.anchor.y()
-        if x + size.width() > area.right():
-            x = max(area.left(), x - size.width())
-        if y + size.height() > area.bottom():
-            y = max(area.top(), y - size.height())
-        return QPoint(x, y)
+        return popup_position(self.anchor, size)
 
     # --------------------------------------------------------------
     def move_selection(self, key) -> None:

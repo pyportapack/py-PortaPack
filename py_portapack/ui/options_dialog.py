@@ -499,7 +499,7 @@ class OptionsDialog(QDialog):
         icon = QIcon(self.tray_icon) if self.tray_icon and os.path.isfile(self.tray_icon) else None
         if icon is None or icon.isNull():
             self.tray_icon = ''
-            icon = app_icon()
+            icon = app_icon(self.options.pack_name)
         self.picTrayIcon.setPixmap(icon.pixmap(32, 32))
 
     # ------------------------------------------------------------------

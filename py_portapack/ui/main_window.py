@@ -83,6 +83,8 @@ import getpass
 import ntpath
 import os
 import platform
+import shutil
+import tempfile
 import threading
 import urllib.parse
 import zipfile
@@ -114,8 +116,8 @@ from .about_author import XCredits, XCreditsDialog
 from .icons import IconProvider, app_icon
 from .properties import CategoryDialog, GroupDialog, ProgramDialog
 from .startup import dock_position
-from .tray_search import (EXTRA_WIDTH, SearchPopup, fit_text, make_exit_button, max_menu_width,
-                          menu_header,
+from .tray_search import (EXTRA_WIDTH, TRAY_TITLE, SearchPopup, fit_text, make_config_buttons,
+                          make_exit_button, max_menu_width, menu_header, popup_position,
                           style_tray_menu)
 
 if TYPE_CHECKING:                       # pragma: no cover
@@ -125,7 +127,7 @@ FORM = 'frmMain'
 ROLE = Qt.ItemDataRole.UserRole
 SEPARATOR_TEXT = '─' * 12
 WM_EXITSIZEMOVE = 0x0232
-PACKAGE_EXTENSIONS = ('.zip',)
+PACKAGE_EXTENSIONS = ('.zip', '.7z')
 PORTABLE_EXTENSIONS = ('.exe', '.bat')
 HOME_URL = DEFAULT_HOME_PAGE
 QWIDGETSIZE_MAX = (1 << 24) - 1
@@ -346,7 +348,7 @@ class MainWindow(QMainWindow):
         ctx.mru.changed = self.rebuild_tray_mru
 
         self.setWindowTitle(self.lang.title(FORM, 'py-PortaPack'))
-        self.setWindowIcon(app_icon())
+        self.setWindowIcon(app_icon(self.options.pack_name))
         self.tabs = QTabWidget()
         self.setCentralWidget(self.tabs)
         self._build_tree_tab()
@@ -425,6 +427,9 @@ class MainWindow(QMainWindow):
         self.action('tsmOptions', 'Option', self.show_options, m)
         self.act_install = self.action('tsmInstallSoftware', 'Install Software...',
                                        self.install_software, m)
+        # 2.1: qui e non piu' in X Expert, per averla senza la modalita' esperto.
+        self.act_remove_sw = self.action('tsmRemoveSwFiles', 'Remove this software',
+                                         lambda: self.show_files_list(self.selected(), 'remove'), m)
         self.act_export_sw = self.action('tsmExportXSoftware', 'Export Software',
                                          lambda: self.show_files_list(self.selected(), 'export'), m)
         self.sep_info = m.addSeparator()            # tsmInfoSeparator
@@ -491,8 +496,6 @@ class MainWindow(QMainWindow):
                         lambda _c=False, f=folder, c=control, d=default:
                         self.open_personal_folder(self.selected(), f(), self.t(c, d)),
                         self.personal_folders)
-        self.act_remove_sw = self.action('tsmRemoveSwFiles', 'Remove Software',
-                                         lambda: self.show_files_list(self.selected(), 'remove'), x)
         x.addSeparator()
         # tsmFileAssociation: le associazioni dei file e i protocolli sono
         # sospesi (PIANO §8.7, confermato il 18/12/2026 per la 2.0b2): la voce
@@ -575,7 +578,7 @@ class MainWindow(QMainWindow):
                                         "Software don't exist, please use standard remove "
                                         'function'), title)
             return False
-        dialog = FilesListDialog(self.ctx, self.lang, comp, mode, entries, self)
+        dialog = FilesListDialog(self.ctx, self.lang, comp, mode, entries, self, name=name)
         dialog.exec()
         if dialog.removed:
             self.silent_delete(comp)
@@ -859,7 +862,7 @@ class MainWindow(QMainWindow):
         self.act_toggle_x_log.setEnabled(is_launcher)
         self.act_toggle_x_log.setChecked(is_launcher and item_info.x_write_log(comp, cur))
         self.personal_folders.setEnabled(is_launcher)
-        # tsmExportXSoftware: eseguibili in Bin\ o tra i launcher; tsmRemoveSwFiles: eseguibili.
+        # tsmExportXSoftware e tsmRemoveSwFiles: eseguibili in Bin\ o tra i launcher.
         exportable = False
         if is_exe:
             link = ntpath.normcase(comp.link_absolute(cur))
@@ -867,7 +870,7 @@ class MainWindow(QMainWindow):
             exportable = any(link.startswith(ntpath.normcase(d) + '\\')
                              for d in (lay.bin_dir, lay.drive_dir))
         self.act_export_sw.setEnabled(exportable)
-        self.act_remove_sw.setEnabled(is_exe)
+        self.act_remove_sw.setEnabled(exportable)
         self.act_check_upgrades.setEnabled(bool(self.ctx.options.download_url))
 
     def show_tree_menu(self, pos: QPoint) -> None:
@@ -1005,6 +1008,9 @@ class MainWindow(QMainWindow):
             self.install_link(path, folder_mode=True)
             return
         ext = os.path.splitext(path)[1].lower()
+        if not alternate and ext == '.7z':
+            self.install_7z(path)
+            return
         if not alternate and ext in PACKAGE_EXTENSIONS:
             try:
                 same = installer.same_package_exists(path, self.ctx.layout)
@@ -1024,6 +1030,44 @@ class MainWindow(QMainWindow):
             self.install_portable(path)
             return
         self.install_link(path, folder_mode=False)
+
+    def install_7z(self, path: str) -> None:
+        """2.1: il .7z diventa uno zip temporaneo con lo stesso nome, poi si installa."""
+        from ..shell import sevenzip
+        from .seven_zip import ask_download, no_seven_zip_text
+        name = os.path.basename(path)
+        title = self.act_install.text()
+        try:
+            exe = sevenzip.find(self.ctx.layout, lambda: ask_download(self, self.lang, title),
+                                QApplication.processEvents)
+        except sevenzip.SevenZipError as exc:
+            self.warn(no_seven_zip_text(self.lang, exc), title)
+            return
+        temp = tempfile.mkdtemp(prefix='py-PortaPack_')
+        wait = QProgressDialog(self.lang.message('MSG_INSTALLATION_PENDING',
+                                                 'Software installation in progress...'),
+                               '', 0, 0, self)
+        wait.setWindowTitle(title)
+        wait.setCancelButton(None)
+        wait.setWindowModality(Qt.WindowModality.WindowModal)
+        wait.setMinimumDuration(300)
+        try:
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            try:
+                wait.show()
+                target = sevenzip.to_zip(exe, path, temp, QApplication.processEvents)
+            except (OSError, ValueError) as exc:
+                wait.close()
+                self.warn(self.lang.message('MSG_INVALID_ZIP_ARCHIVE',
+                                            'The file {0} may be corrupted or not a ZIP archive',
+                                            name) + f'\n\n{exc}', title)
+                return
+            finally:
+                QApplication.restoreOverrideCursor()
+                wait.close()
+            self.install_this_element(target)
+        finally:
+            shutil.rmtree(temp, ignore_errors=True)
 
     def install_portable(self, path: str) -> MenuItem | None:
         """InstallPortable: procedura guidata, copia (o sposta) in Bin\\ e voce nuova."""
@@ -1066,11 +1110,11 @@ class MainWindow(QMainWindow):
         return added[0] if added else None
 
     def install_software(self) -> None:
-        """tsmInstallSoftware_Click: sceglie uno .zip (o .exe) e lo installa."""
+        """tsmInstallSoftware_Click: sceglie uno .zip o .7z (o .exe) e lo installa."""
         supported = self.lang.message('DES_FILES_SUPPORTED', 'Supported files')
         path, _flt = QFileDialog.getOpenFileName(
             self, self.act_install.text(), self.last_install_folder,
-            f'{supported} (*.zip;*.exe)')
+            f'{supported} (*.zip;*.7z;*.exe)')
         if not path:
             return
         path = os.path.normpath(path)
@@ -1624,17 +1668,24 @@ class MainWindow(QMainWindow):
         self.tray_exit_button = make_exit_button(
             m, exit_act.text(), lambda: (m.hide(), exit_act.trigger()))
         self.tray_exit_button.setObjectName('tsmNotifyExitButton')
-        exit_act.setDefaultWidget(menu_header(m, 'py-PortaPack', self.tray_exit_button))
+        # 2.1: configurazione e opzioni sono due tasti accanto a Esci, qui e nel
+        # menu di ricerca, al posto delle voci tsmNotifyConfig e tsmNotifyOptions.
+        config = (self.t('tsmNotifyConfig', 'Configuration'), lambda: self.do_show())
+        options = (self.t('tsmNotifyOptions', 'Options'), lambda: self.show_options())
+        self.tray_config_button, self.tray_options_button = make_config_buttons(
+            m, m.hide, config, options)
+        self.tray_config_button.setObjectName('tsmNotifyConfig')
+        self.tray_options_button.setObjectName('tsmNotifyOptions')
+        exit_act.setDefaultWidget(menu_header(m, TRAY_TITLE, self.tray_config_button,
+                                              self.tray_options_button, self.tray_exit_button))
         m.addAction(exit_act)
         m.addSeparator()
-        self.action('tsmNotifyConfig', 'Configuration', self.do_show, m)
         self.act_tray_check_upgrades = self.action(
             'tsmNotifyCheckUpgrades', self.t('tsmCheckUpgrades', 'Check Upgrades'),
             lambda: self.check_upgrades(manual=True), m)
         self.action('tsmNotifyGoWppSite', 'py-PortaPack Home',
                     lambda: self.ctx.shell.execute_explorer(self.options.wpp_home_page), m)
         m.addSeparator()
-        self.action('tsmNotifyOptions', 'Options', self.show_options, m)
         self.action('tsmNotifySaveList', 'Save list', self.save_list_clicked, m)
         self.tray_items_start = m.addSeparator()          # tsmStartItemsPlaceHolder
         self.tray_mru_start = m.addSeparator()            # tsmStartMRUPlaceHolder
@@ -1653,12 +1704,14 @@ class MainWindow(QMainWindow):
                                        self.icons.icon, self.execute_item,
                                        self.t('TabPageSearch', 'Search'),
                                        exit_text=self.t('tsmNotifyExit', 'Exit'),
-                                       on_exit=self.quit_app)
+                                       on_exit=self.quit_app, config=config,
+                                       options=options)
 
     def change_tray_icon(self) -> None:
-        """NotifyIconController.ChangeIcon: TrayIconPath o l'icona del menu."""
+        """NotifyIconController.ChangeIcon: TrayIconPath o l'icona del menu
+        (2.0.1: quella del pack, se il menu e' in un pack)."""
         path = self.options.tray_icon_path
-        icon = app_icon()
+        icon = app_icon(self.options.pack_name)
         if path and os.path.isfile(path):
             custom = QIcon(path)
             if not custom.isNull():
@@ -1755,20 +1808,12 @@ class MainWindow(QMainWindow):
 
     def tray_activated(self, reason) -> None:
         """2.0b1: clic sinistro il menu (ActionClickLeft, ora 2 come
-        predefinito), doppio clic la configurazione, clic destro il menu di
-        ricerca.
+        predefinito), clic destro il menu di ricerca; agiscono subito.
 
-        2.0b2: il clic sinistro agisce subito (prima aspettava l'intervallo
-        del doppio clic di Windows per distinguerlo, con un ritardo visibile);
-        se poi arriva il doppio clic il menu appena aperto si chiude. Qt non
-        manda un secondo Trigger dopo il doppio clic.
+        2.1: la configurazione si apre dalla chiave inglese in cima ai due
+        menu; il secondo di due clic ravvicinati (ActivationReason.DoubleClick) non fa nulla.
         Con SwapTrayClicks il sinistro apre la ricerca e il destro il menu."""
         R = QSystemTrayIcon.ActivationReason
-        if reason == R.DoubleClick:
-            self.tray_menu.hide()
-            self.tray_search.close()
-            self.do_show()
-            return
         if reason not in (R.Trigger, R.Context):
             return
         left = reason == R.Trigger
@@ -1782,7 +1827,8 @@ class MainWindow(QMainWindow):
     def tray_left_click(self) -> None:
         action = self.options.action_click_left
         if action == ACTION_CLICK_SHOW_MENU:
-            self.tray_menu.popup(QCursor.pos())
+            # 2.1: QMenu da solo puo' finire sotto la barra delle applicazioni.
+            self.tray_menu.popup(popup_position(QCursor.pos(), self.tray_menu.sizeHint()))
         elif action == ACTION_CLICK_SHOW_WINDOW:
             self.do_show()
 
