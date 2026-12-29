@@ -1,13 +1,15 @@
 # py-PortaPack
 
-**Your portable software suite, powered by Python.** · https://pyportapack.github.io/
+**Your portable software suite, powered by Python.**
 
 <p align="center"><b>Programmi portatili per Windows 10/11 a 64 bit</b><br>
 <i>Portable programs for 64-bit Windows 10/11</i></p>
 
+<p align="center"><a href="https://pyportapack.github.io/"><img src="https://raw.githubusercontent.com/pyportapack/py-PortaPack/main/alternative-icons/viola_pack.svg" width="96" alt="Sito di py-PortaPack"><br><b>pyportapack.github.io</b></a><br>il sito: i pack, i programmi e i download<br><i>the website: packs, programs and downloads</i></p>
+
 <table align="center">
   <tr>
-    <td align="center" valign="top" width="20%"><a href="https://github.com/pyportapack/py-PortaPack"><img src="https://raw.githubusercontent.com/pyportapack/py-PortaPack/main/alternative-icons/azzurro_py-PortaPack.svg" width="80" alt="py-PortaPack"><br><b>py-PortaPack</b></a><br>la suite portabile e il suo menu, clone Python del menu di winPenPack<br><i>the portable suite and its menu, a Python clone of the winPenPack menu</i></td>
+    <td align="center" valign="top" width="20%"><a href="https://github.com/pyportapack/py-PortaPack"><img src="https://raw.githubusercontent.com/pyportapack/py-PortaPack/main/alternative-icons/azzurro_py-PortaPack.svg" width="80" alt="py-PortaPack"><br><b>py-PortaPack</b></a><br>la suite portabile e il suo menu, nato come clone Python del menu di winPenPack<br><i>the portable suite and its menu, which started as a Python clone of the winPenPack menu</i></td>
     <td align="center" valign="top" width="20%"><a href="https://github.com/pyportapack/py-Launch"><img src="https://raw.githubusercontent.com/pyportapack/py-PortaPack/main/alternative-icons/verde_O.svg" width="80" alt="py-Launch"><br><b>py-Launch</b></a><br>il launcher che rende portatile un programma<br><i>the launcher that makes a program portable</i></td>
     <td align="center" valign="top" width="20%"><a href="https://github.com/pyportapack/py-Software"><img src="https://raw.githubusercontent.com/pyportapack/py-PortaPack/main/alternative-icons/arancio_B.svg" width="80" alt="py-Software"><br><b>py-Software</b></a><br>i progetti dei launcher, uno per programma<br><i>launcher projects, one per program</i></td>
     <td align="center" valign="top" width="20%"><a href="https://github.com/pyportapack/py-MultiPack"><img src="https://raw.githubusercontent.com/pyportapack/py-PortaPack/main/alternative-icons/rosso_D.svg" width="80" alt="py-MultiPack"><br><b>py-MultiPack</b></a><br>avvia insieme più suite, con o senza unità virtuali<br><i>starts several suites together, with or without virtual drives</i></td>
@@ -54,7 +56,7 @@ Sito: https://pyportapack.github.io/ · Codice: https://github.com/pyportapack
 
 | Cartella | Contenuto |
 |---|---|
-| `py-PortaPack/` | il menu e la suite: `py-PortaPack_Menu_<versione>_win64.zip` e i sorgenti `py-PortaPack_<versione>.source.zip` (fino alla 1.0 direttamente qui). Dalla 2.0 una cartella per pacchetto e versione: `Menu/2.0/` (solo il menu; `_onedir_` se l'avvio dalla chiavetta è lento) e i pack `Personal/2.0/`, `Essentials/2.0/`, `Standard/2.0/`, `Giga/2.0/`, `Forge/2.0/` |
+| `py-PortaPack/` | il menu e la suite: `py-PortaPack_Menu_<versione>_win64.zip` e i sorgenti `py-PortaPack_<versione>.source.zip` (fino alla 1.0 direttamente qui). Dalla 2.0 una cartella per pacchetto e versione: per esempio `Menu/2.1/` (solo il menu; `_onedir_` se l'avvio dalla chiavetta è lento) e i pack `Personal/2.1/`, `Essentials/2.1/`, `Standard/2.1/`, `Giga/2.1/`, `Forge/2.1/` |
 | `py-Software/` | una cartella per programma (per esempio `py-VideoLAN/`), con i pacchetti dei launcher; `update.xml.zip` è l'elenco letto dal controllo aggiornamenti del menu |
 | `py-Launch/` | il launcher `py-Launch_<versione>.zip` e i suoi sorgenti |
 | `py-MultiPack/` | `py-MultiPack_<versione>.zip`, per avviare insieme più suite, e i sorgenti |
@@ -98,7 +100,7 @@ Site: https://pyportapack.github.io/ · Code: https://github.com/pyportapack
 
 | Folder | Contents |
 |---|---|
-| `py-PortaPack/` | the menu and the suite: `py-PortaPack_Menu_<version>_win64.zip` and the source `py-PortaPack_<version>.source.zip` (up to 1.0 directly here). Since 2.0 one folder per package and version: `Menu/2.0/` (the menu only; `_onedir_` if starting from the USB stick is slow) and the packs `Personal/2.0/`, `Essentials/2.0/`, `Standard/2.0/`, `Giga/2.0/`, `Forge/2.0/` |
+| `py-PortaPack/` | the menu and the suite: `py-PortaPack_Menu_<version>_win64.zip` and the source `py-PortaPack_<version>.source.zip` (up to 1.0 directly here). Since 2.0 one folder per package and version: for example `Menu/2.1/` (the menu only; `_onedir_` if starting from the USB stick is slow) and the packs `Personal/2.1/`, `Essentials/2.1/`, `Standard/2.1/`, `Giga/2.1/`, `Forge/2.1/` |
 | `py-Software/` | one folder per program (for example `py-VideoLAN/`) with the launcher packages; `update.xml.zip` is the list read by the menu's update check |
 | `py-Launch/` | the launcher `py-Launch_<version>.zip` and its source |
 | `py-MultiPack/` | `py-MultiPack_<version>.zip`, to start several suites together, and its source |
