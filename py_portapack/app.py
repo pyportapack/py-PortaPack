@@ -227,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setQuitOnLastWindowClosed(False)
 
     from .ui.startup import SplashScreen, choose_template
-    splash = SplashScreen()
+    splash = SplashScreen(Options(detect_layout(root).menu_ini, root).pack_name)
 
     def show_splash() -> None:
         # Il caricamento blocca il ciclo degli eventi: la dissolvenza si fa qui.
