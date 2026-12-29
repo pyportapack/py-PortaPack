@@ -48,6 +48,12 @@ FOLDER_URL = f'https://sourceforge.net/projects/{PROJECT}/files/{FOLDER}/'
 LIST_URL = f'https://sourceforge.net/projects/{PROJECT}/files/{FOLDER}/update.xml.zip/download'
 GROUP = 'PY-SOFTWARE'               # l'originale usa X-SOFTWARE
 
+# La voce del menu stesso (2.1): "Controlla aggiornamenti" la confronta con la
+# propria versione. Solo versioni stabili gia' pubblicate.
+MENU_NAME = 'py-PortaPack'
+MENU_RSS_URL = f'https://sourceforge.net/projects/{PROJECT}/rss?path=/{MENU_NAME}'
+MENU_RE = re.compile(r'^py-PortaPack_Menu_(\d+(?:\.\d+)*)_win64\.zip$', re.I)
+
 PACKAGE_RE = re.compile(r'^(py-.+?)_(.+)_win(?:64|32)_rev(\d+)(_launcher)?\.zip$', re.I)
 
 # Categoria e sottocategoria come in update.xml di winPenPack 4.5.1 (in
@@ -147,6 +153,35 @@ def parse_rss(data: bytes) -> list[Package]:
     return found
 
 
+class MenuPackage(Package):
+    """Il menu: il collegamento porta alla cartella della versione."""
+
+    def __init__(self, version, folder, file, pub_date):
+        super().__init__(MENU_NAME, version, 0, file, pub_date)
+        self.folder = folder
+
+    @property
+    def link(self) -> str:
+        return f'https://sourceforge.net/projects/{PROJECT}/files/{self.folder}/'
+
+
+def latest_menu(data: bytes) -> MenuPackage | None:
+    """La versione stabile piu' alta del menu nel feed di py-PortaPack/."""
+    import xml.etree.ElementTree as ET
+    best, best_key = None, ()
+    for item in ET.fromstring(data).iter('item'):
+        path = (item.findtext('title') or '').strip().strip('/')
+        folder, _, file = path.rpartition('/')
+        m = MENU_RE.match(file)
+        if not m or folder.split('/')[0] != MENU_NAME:
+            continue
+        key = tuple(int(n) for n in m.group(1).split('.'))
+        if key > best_key:
+            best_key = key
+            best = MenuPackage(m.group(1), folder, file, (item.findtext('pubDate') or '').strip())
+    return best
+
+
 def feed_folders(data: bytes) -> set[str]:
     """Cartelle py-<Nome> viste nel feed, anche solo con file non pacchetto."""
     import xml.etree.ElementTree as ET
@@ -168,7 +203,7 @@ def published_names(data: bytes) -> set[str]:
 
 def complete(packages: list[Package], names: set[str], read=read_rss) -> list[Package]:
     """Aggiunge i pacchetti di names che mancano, dal feed della loro cartella."""
-    found = {p.name.casefold() for p in packages}
+    found = {p.name.casefold() for p in packages} | {MENU_NAME.casefold()}
     result = list(packages)
     for name in sorted(names, key=str.casefold):
         if name.casefold() in found:
@@ -270,12 +305,17 @@ def main(argv: list[str] | None = None) -> int:
         if re.match(r'https?://', args.rss):
             packages = complete(packages, feed_folders(data) | published_names(read_rss(LIST_URL)))
         packages = latest(packages)
+        menu = latest_menu(read_rss(MENU_RSS_URL) if re.match(r'https?://', args.rss) else data)
     except Exception as exc:                          # rete, XML
         print(f'[ERRORE] {exc}', file=sys.stderr)
         return 1
     if not packages:
         print('[ERRORE] nessun pacchetto trovato nel feed', file=sys.stderr)
         return 1
+    if menu:
+        packages.append(menu)
+    else:
+        print('[AVVISO] nessuna versione stabile del menu nel feed', file=sys.stderr)
     for p in packages:
         print(f'{p.name:<20} {p.version:<18} rev{p.revision:<4} {p.file}')
     xml_path, zip_path = write(make_xml(packages, args.lang), args.out)

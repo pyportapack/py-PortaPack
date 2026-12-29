@@ -102,6 +102,31 @@ class TestMakeUpdate(unittest.TestCase):
             with open(zip_path, 'rb') as f:
                 self.assertEqual(mu.published_names(f.read()), {'py-Zen', 'py-Firefox', 'py-KeePass-1'})
 
+    def test_menu_entry(self):
+        """2.1: la voce del menu, solo versioni stabili."""
+        feed = b"""<rss version="2.0"><channel>
+<item><title>/py-PortaPack/Menu/2.10b1/py-PortaPack_Menu_2.10b1_win64.zip</title></item>
+<item><title>/py-PortaPack/Menu/2.9/py-PortaPack_Menu_2.9_onedir_win64.zip</title></item>
+<item><title>/py-PortaPack/py-PortaPack_Menu_1.0_win64.zip</title></item>
+<item><title>/py-PortaPack/Menu/2.1/py-PortaPack_Menu_2.1_win64.zip</title><pubDate>Fri, 11 Dec 2026 16:09:21 UT</pubDate></item>
+<item><title>/py-PortaPack/Menu/2.0/py-PortaPack_Menu_2.0_win64.zip</title></item>
+</channel></rss>"""
+        menu = mu.latest_menu(feed)
+        self.assertEqual((menu.name, menu.version), ('py-PortaPack', '2.1'))
+        self.assertEqual(menu.link, 'https://sourceforge.net/projects/py-portapack/files/'
+                         'py-PortaPack/Menu/2.1/')
+        self.assertIsNone(mu.latest_menu(RSS))
+        from py_portapack.shell import upgrades
+        with tempfile.TemporaryDirectory() as tmp:
+            xml_path, zip_path = mu.write(mu.make_xml([menu]), tmp)
+            found = upgrades.parse_list(xml_path)
+            with open(zip_path, 'rb') as f:
+                names = mu.published_names(f.read())
+        self.assertEqual(upgrades.menu_upgrade(found, '2.0').link, menu.link)
+        self.assertIsNone(upgrades.menu_upgrade(found, '2.1'))
+        # La voce del menu non e' una cartella di py-Software da cercare.
+        self.assertEqual(mu.complete([], names, lambda url: self.fail(url)), [])
+
     def test_main_with_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             rss = os.path.join(tmp, 'feed.xml')
