@@ -13,10 +13,10 @@ se il pack li prevede, i programmi presi dai pacchetti di
 
 | Pack | Contenuto | Stato |
 |---|---|---|
-| **Personal** | il menu e la struttura delle cartelle, senza programmi, come `wpp_menu_net_2.9.71.zip` (anche in versione `_onedir`); fino alla 2.0b2 si chiamava Menu | con il menu 2.0 |
+| **Personal** | il menu e la struttura delle cartelle, senza programmi, come `wpp_menu_net_2.9.71.zip` (dalla 2.1 solo nella forma a file unico); fino alla 2.0b2 si chiamava Menu | con il menu 2.0 |
 | **Essentials** | 7-Zip, Firefox, WinSCP, PuTTY, Thunderbird, LibreOffice, VSCodium, SumatraPDF (portatile nativo) e py-Notepad++ | dalla 1.0 |
 | **Standard** | i programmi di winPenPack 4.5.1 (stesso ordine e categorie), con KeePassXC al posto di KeePass-1 e Notepad++ al posto di SciTE, con EjectUSB, Cafe e MagicMailMonitor | dalla 1.0 |
-| **Giga** | Standard più SumatraPDF, VSCodium, OBS Studio, Kdenlive e Zen; dalla 2.0b1 anche Inkscape | dalla 1.0 |
+| **Giga** | Standard più SumatraPDF, VSCodium, OBS Studio, Kdenlive e Zen; dalla 2.0b1 anche Inkscape, dalla 2.1 HeidiSQL e WinHTTrack | dalla 1.0 |
 | **Forge** | gli strumenti per creare i py-Software: py-Python (con PyInstaller), VSCodium, WinMerge, 7-Zip, WinSCP, PuTTY, Git e RegShot | con il menu 2.0 |
 
 In un pack vanno solo programmi completi: il pacchetto deve contenere il
@@ -67,9 +67,9 @@ solo la libreria standard):
 packs\build_pack.bat --list
 packs\build_pack.bat Personal
 packs\build_pack.bat --menu-package
-packs\build_pack.bat Personal --menu "N:\py-PortaPack Project\py-PortaPack\build\onedir\py-PortaPack.exe"
+packs\build_pack.bat --menu-package --menu "N:\py-PortaPack Project\py-PortaPack\build\onedir\py-PortaPack.exe"
 packs\build_pack.bat Standard --packages D:\pacchetti
-packs\build_pack.bat Giga --split
+packs\build_pack.bat Giga
 ```
 
 | Opzione | Significato |
@@ -80,6 +80,7 @@ packs\build_pack.bat Giga --split
 | `--no-zip` | crea solo la cartella |
 | `--menu-package` | invece di un pack, il pacchetto del solo menu: `py-PortaPack_Menu_<versione>[_onedir]_win64.zip` con l'exe di `--menu`, il runtime se onedir e `ReadMe\` |
 | `--out DIR` | cartella di uscita, predefinita `py-PortaPack\` del progetto (senza progetto `dist\packs`) |
+| `--no-split` | non divide gli zip: senza opzioni, dalla 2.1, uno zip oltre 475 MiB viene diviso da solo anche in volumi in `<out>\split\` |
 | `--split [MIB]` | zip diviso in volumi di al massimo `MIB` MiB (predefiniti 475, sotto il limite di 476,8 MiB del caricamento web di SourceForge) in `<out>\split\`: `<nome>.z01`, `.z02`, …, `<nome>.zip`. Se lo zip intero del pack c'è già in `<out>` lo verifica e, se è integro, lo divide senza ricostruire il pack; altrimenti costruisce il pack e lo comprime direttamente in volumi, senza lo zip intero. I volumi vengono riletti e controllati (CRC) alla fine |
 
 I volumi si aprono con 7-Zip, WinRAR o WinZip, tutti nella stessa cartella,
@@ -130,10 +131,10 @@ pack lists them, the programs taken from the
 
 | Pack | Contents | Status |
 |---|---|---|
-| **Personal** | the menu and the folder layout, no programs, like `wpp_menu_net_2.9.71.zip` (also as `_onedir`); called Menu up to 2.0b2 | with menu 2.0 |
+| **Personal** | the menu and the folder layout, no programs, like `wpp_menu_net_2.9.71.zip` (since 2.1 only as a single file); called Menu up to 2.0b2 | with menu 2.0 |
 | **Essentials** | 7-Zip, Firefox, WinSCP, PuTTY, Thunderbird, LibreOffice, VSCodium, SumatraPDF (natively portable) and py-Notepad++ | since 1.0 |
 | **Standard** | the winPenPack 4.5.1 programs (same order and categories), with KeePassXC instead of KeePass-1 and Notepad++ instead of SciTE, with EjectUSB, Cafe and MagicMailMonitor | since 1.0 |
-| **Giga** | Standard plus SumatraPDF, VSCodium, OBS Studio, Kdenlive and Zen; since 2.0b1 also Inkscape | since 1.0 |
+| **Giga** | Standard plus SumatraPDF, VSCodium, OBS Studio, Kdenlive and Zen; since 2.0b1 also Inkscape, since 2.1 HeidiSQL and WinHTTrack | since 1.0 |
 | **Forge** | the tools to create py-Software packages: py-Python (with PyInstaller), VSCodium, WinMerge, 7-Zip, WinSCP, PuTTY, Git and RegShot | with menu 2.0 |
 
 A pack only holds complete programs: the package must contain the program in
@@ -162,9 +163,9 @@ standard library only):
 packs\build_pack.bat --list
 packs\build_pack.bat Personal
 packs\build_pack.bat --menu-package
-packs\build_pack.bat Personal --menu "N:\py-PortaPack Project\py-PortaPack\build\onedir\py-PortaPack.exe"
+packs\build_pack.bat --menu-package --menu "N:\py-PortaPack Project\py-PortaPack\build\onedir\py-PortaPack.exe"
 packs\build_pack.bat Standard --packages D:\packages
-packs\build_pack.bat Giga --split
+packs\build_pack.bat Giga
 ```
 
 Options: `--packages DIR` (the py-Launch `build_custom` zips; default
@@ -178,7 +179,7 @@ with a warning; with the onedir build the name becomes
 `py-PortaPack_<Name>_<Version>_onedir_win64`), `--menu-package` (instead of a
 pack, the menu-only package `py-PortaPack_Menu_<version>[_onedir]_win64.zip`
 with the `--menu` exe, the runtime if onedir and `ReadMe\`), `--skip-missing`, `--no-zip`,
-`--out DIR` (default `py-PortaPack\` of the project, without it `dist\packs`), `--split [MIB]` (zip split into volumes
+`--out DIR` (default `py-PortaPack\` of the project, without it `dist\packs`), `--no-split` (since 2.1 a zip over 475 MiB is also split into volumes in `<out>\split\` by default; this turns it off), `--split [MIB]` (zip split into volumes
 of at most `MIB` MiB, default 475, below SourceForge's 476.8 MiB web upload
 limit, in `<out>\split\`: `<name>.z01`, `.z02`, …, `<name>.zip`; if the full
 pack zip is already in `<out>` it is tested and, if sound, split without
