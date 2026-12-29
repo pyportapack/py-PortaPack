@@ -154,6 +154,11 @@ def x_launcher_version(item: MenuItem, current_dir: str) -> str:
     return _launcher_get(item, current_dir, SECTION_VERSION, 'Launcher')
 
 
+def x_system(item: MenuItem, current_dir: str) -> str:
+    """[Version] System: "64-bit" o vuoto."""
+    return _launcher_get(item, current_dir, SECTION_VERSION, 'System')
+
+
 def x_app_name(item: MenuItem, current_dir: str) -> str:
     """XFiles.AppName: [Setup] AppName dell'INI del launcher."""
     return _launcher_get(item, current_dir, SECTION_SETUP, 'AppName')

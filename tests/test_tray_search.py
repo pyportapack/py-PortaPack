@@ -99,15 +99,18 @@ class TestTrayClicks(unittest.TestCase):
         self.assertTrue(self.win.tray_search.isVisible())
         self.assertEqual(self.win.tray_search.search.text(), '')
 
-    def test_left_click_opens_menu_at_once_double_click_closes_it(self):
+    def test_left_click_opens_menu_at_once_double_click_does_nothing(self):
+        """2.1: niente doppio clic, la configurazione si apre dal menu."""
         shown = []
         self.win.do_show = lambda: shown.append(True)
         self.win.options.action_click_left = ACTION_CLICK_SHOW_MENU
         self.win.tray_activated(QSystemTrayIcon.ActivationReason.Trigger)
         self.assertTrue(self.win.tray_menu.isVisible())          # senza attese
         self.win.tray_activated(QSystemTrayIcon.ActivationReason.DoubleClick)
-        self.assertFalse(self.win.tray_menu.isVisible())
-        self.assertEqual(shown, [True])
+        self.assertTrue(self.win.tray_menu.isVisible())
+        self.assertFalse(self.win.tray_search.isVisible())
+        self.assertEqual(shown, [])
+        self.win.tray_menu.hide()
 
     def test_swap_clicks(self):
         self.win.options.action_click_left = ACTION_CLICK_SHOW_MENU
@@ -123,7 +126,7 @@ class TestTrayClicks(unittest.TestCase):
     def test_exit_is_power_button_on_top(self):
         """2.0b4: Esci e' il tasto di accensione in alto a destra nei due menu,
         solo icona, con il suggerimento nella lingua del menu."""
-        from PySide6.QtWidgets import QToolButton, QWidgetAction
+        from PySide6.QtWidgets import QLabel, QToolButton, QWidgetAction
         from py_portapack.ui.tray_search import EXIT_SIZE
         menu = self.win.tray_menu
         self.assertIn('border-radius', menu.styleSheet())
@@ -142,11 +145,19 @@ class TestTrayClicks(unittest.TestCase):
             self.assertFalse(b.icon().isNull())
             self.assertEqual(b.toolTip(), self.win.t('tsmNotifyExit', 'Exit'))
             self.assertEqual((b.width(), b.height()), (EXIT_SIZE, EXIT_SIZE))
-        # Nel menu di ricerca sta sulla riga della casella, a destra.
+        # 2.1: la stessa riga in cima ai due menu; nella ricerca la casella sta
+        # sotto, a tutta larghezza.
         popup.open_at(QPoint(100, 100))
+        self.app.processEvents()
         self.assertTrue(popup_button.isVisible())
-        self.assertEqual(popup_button.y(), popup.search.y() + (popup.search.height() - EXIT_SIZE) // 2)
-        self.assertGreater(popup_button.x(), popup.search.x() + popup.search.width() - 1)
+        titles = [w.findChild(QLabel, 'lblTrayTitle').text()
+                  for w in (acts[0].defaultWidget(), popup.header)]
+        self.assertEqual(titles, ['py-PortaPack'] * 2)
+        self.assertLess(popup.header.geometry().bottom(), popup.search.y())
+        self.assertEqual((popup.search.x(), popup.search.width()),
+                         (popup.header.x(), popup.header.width()))
+        self.assertGreaterEqual(popup.search.height(), popup.search.sizeHint().height())
+        self.assertLess(popup.search.geometry().bottom(), popup.height())
         quit_calls = []
         popup.on_exit = lambda: quit_calls.append(True)
         popup_button.click()

@@ -21,6 +21,8 @@
 #  di accensione dei telecomandi, solo icona, in alto a destra in tutti e due
 #  i menu, con il suggerimento nella lingua del menu. I due menu (e i
 #  sottomenu) sono sempre larghi uguale: il 20% dello schermo (max_menu_width).
+#  2.1: anche il menu di ricerca ha in cima la riga con il nome e Esci
+#  (menu_header), uguale a quella del menu completo; la casella sta sotto.
 # ------------------------------------------------------------------------------
 """SearchPopup: il menu con casella di ricerca del clic destro sulla tray, e la
 grafica comune con il menu del clic sinistro."""
@@ -47,6 +49,8 @@ MAX_ROWS = 18
 EXTRA_WIDTH = 64
 # Lato del tasto Esci (accensione), in entrambi i menu (pixel).
 EXIT_SIZE = 28
+# Il nome nella riga in cima ai due menu.
+TRAY_TITLE = 'py-PortaPack'
 # Rosso del simbolo di accensione, come sui telecomandi.
 POWER_COLOR = '#E81123'
 
@@ -83,7 +87,7 @@ def make_exit_button(parent: QWidget, tooltip: str, on_click: Callable[[], None]
 
 
 def menu_header(parent: QWidget, title: str, button: QToolButton) -> QWidget:
-    """La riga in cima al menu completo: il nome a sinistra, Esci a destra."""
+    """La riga in cima ai due menu: il nome a sinistra, Esci a destra."""
     header = QWidget(parent)
     row = QHBoxLayout(header)
     row.setContentsMargins(10, 2, 2, 2)
@@ -218,17 +222,20 @@ class SearchPopup(QFrame):
         self.search.setPlaceholderText(placeholder)
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.refresh)
-        # 2.0b4: Esci e' il tasto di accensione a destra della casella.
+        # 2.1: in cima la stessa riga del menu completo, poi la casella.
         self.on_exit = on_exit
-        top = QHBoxLayout()
-        top.setContentsMargins(0, 0, 0, 0)
-        top.setSpacing(4)
-        top.addWidget(self.search, 1)
         self.exit_button = make_exit_button(self, exit_text, self._exit)
         self.exit_button.setObjectName('tsmSearchExit')
         self.exit_button.setVisible(on_exit is not None)
-        top.addWidget(self.exit_button)
-        box.addLayout(top)
+        self.header = menu_header(self, TRAY_TITLE, self.exit_button)
+        box.addWidget(self.header)
+        self.header_line = QFrame(self)
+        self.header_line.setFixedHeight(1)
+        text = self.palette().color(QPalette.ColorRole.Text)
+        self.header_line.setStyleSheet(
+            f'background: rgba({text.red()}, {text.green()}, {text.blue()}, 40);')
+        box.addWidget(self.header_line)
+        box.addWidget(self.search)
         self.list = QListWidget(self)
         self.list.setObjectName('lstTraySearch')
         self.list.setFrameShape(QFrame.Shape.NoFrame)
@@ -275,8 +282,9 @@ class SearchPopup(QFrame):
     def _resize(self, width: int) -> None:
         rows = min(self.list.count(), MAX_ROWS)
         row_h = max(self.list.sizeHintForRow(0), 18) if rows else 0
-        height = max(self.search.sizeHint().height(),
-                     EXIT_SIZE if self.on_exit is not None else 0) + 12
+        # Riga del nome, separatore e casella, con gli spazi tra loro.
+        height = (self.header.sizeHint().height() + 4 + 1 + 4
+                  + self.search.sizeHint().height() + 12)
         if rows:
             height += rows * row_h + 2 * self.list.frameWidth() + 4
         self.setFixedSize(width, height)

@@ -240,6 +240,29 @@ class TestInstallFromMenu(Base):
         self.win.install_this_element(self.py_zip(version='2.0'))
         self.assertEqual(len(node.children), n + 1)
 
+    def test_7z_through_zip(self):
+        """2.1: il .7z diventa uno zip con lo stesso nome; senza 7-Zip un avviso."""
+        from py_portapack.shell import sevenzip
+        seven = os.path.join(self.src, 'py-Demo_1.0.7z')
+        with open(seven, 'wb') as f:
+            f.write(b'7z')
+        done = []
+
+        def to_zip(_exe, archive, folder, _tick):
+            done.append(folder)
+            return shutil.copy(self.py_zip(), os.path.join(folder, 'py-Demo_1.0.zip'))
+        node = self.win.comp_of(self.category)
+        n = len(node.children)
+        with mock.patch.object(sevenzip, 'find', return_value='7z'), \
+                mock.patch.object(sevenzip, 'to_zip', to_zip):
+            self.win.install_this_element(seven)
+        self.assertEqual(len(node.children), n + 1)
+        self.assertFalse(os.path.exists(done[0]))
+        with mock.patch.object(sevenzip, 'find', side_effect=sevenzip.SevenZipError('x')), \
+                mock.patch.object(self.win, 'warn') as warn:
+            self.win.install_this_element(seven)
+        self.assertIn('py-7Zip', warn.call_args[0][0])
+
     def test_group_category_created(self):
         self.win.install_this_element(self.py_zip(category='Prove', sub='Sotto'))
         root = self.ctx.doc.root

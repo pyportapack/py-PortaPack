@@ -161,6 +161,80 @@ class TestRepackage(Suite):
             repackage.app_name(outside, self.layout)
 
 
+    def other_launcher(self, name, text):
+        with open(os.path.join(self.layout.drive_dir, name + '.ini'), 'w') as fh:
+            fh.write(text)
+
+    def lib(self, name):
+        folder = os.path.join(self.layout.lib_dir, name)
+        os.makedirs(folder)
+        with open(os.path.join(folder, 'x.dll'), 'w') as fh:
+            fh.write('x')
+        return folder
+
+    def add_to_ini(self, text):
+        with open(os.path.join(self.layout.drive_dir, 'py-Demo.ini'), 'a') as fh:
+            fh.write(text)
+
+    def test_package_name(self):
+        item = self.install_demo()
+        now = datetime.datetime(2026, 12, 29, 13, 5)
+        self.assertEqual(repackage.package_name(item, self.layout, now),
+                         'py-Demo_1.0_20261229-1305')
+        ini = os.path.join(self.layout.drive_dir, 'py-Demo.ini')
+        with open(ini, 'w') as fh:
+            fh.write('[Version]\nSoft.Version=1:0\nIni Revision=4\nSystem=64-bit\n')
+        self.assertEqual(repackage.package_name(item, self.layout, now),
+                         'py-Demo_1-0_win64_rev4_20261229-1305')
+
+    def test_remove_libs_only_if_not_shared(self):
+        item = self.install_demo()
+        for name in ('Demo', 'Comune', 'Estranea', 'Dem'):
+            self.lib(name)
+        self.add_to_ini('\n[Functions]\nDirMove=$Lib$\\$AppName$|x\nFileMove=$Lib$\\Comune\\a|b\n')
+        self.other_launcher('py-Altro', '[Setup]\nAppName=Altro\n[X]\nPATH=$Lib$\\Comune;%PATH%\n')
+        entries = {e.path.lower(): e.checked for e in
+                   repackage.collect(item, self.layout, repackage.REMOVE, 'Demo')}
+        self.assertTrue(entries['lib\\demo'])
+        self.assertFalse(entries['lib\\comune'])
+        self.assertNotIn('lib\\estranea', entries)
+        self.assertNotIn('lib\\dem', entries)
+        self.assertEqual(repackage.shared_folders(item, self.layout, 'Demo'),
+                         {'lib\\comune': ['py-Altro']})
+        # Nell'esportazione tutte e due sono spuntate.
+        entries = {e.path.lower(): e.checked for e in
+                   repackage.collect(item, self.layout, repackage.EXPORT, 'Demo')}
+        self.assertTrue(entries['lib\\demo'] and entries['lib\\comune'])
+        self.assertFalse(entries['lib\\estranea'])
+
+    def test_same_app_name_keeps_folders(self):
+        item = self.install_demo()
+        self.other_launcher('py-Demo_D', '[Setup]\nAppName=demo\n')
+        entries = repackage.collect(item, self.layout, repackage.REMOVE, 'Demo')
+        checked = {e.path.lower() for e in entries if e.checked}
+        drive = os.path.basename(self.layout.drive_dir).lower()
+        self.assertEqual(checked, {f'{drive}\\py-demo.exe', f'{drive}\\py-demo.ini'})
+        self.assertGreater(len(entries), 2)
+
+    def test_remove_leaves_no_empty_folders(self):
+        item = self.install_demo()
+        os.makedirs(os.path.join(self.layout.bin_dir, 'Demo', 'vuota', 'sotto'))
+        entries = repackage.collect(item, self.layout, repackage.REMOVE, 'Demo')
+        repackage.remove_files(repackage.expand(entries, self.layout.data_dir), self.layout)
+        self.assertFalse(os.path.exists(os.path.join(self.layout.bin_dir, 'Demo')))
+        self.assertTrue(os.path.isdir(self.layout.bin_dir))
+
+    def test_failed_zip_keeps_old_file(self):
+        target = os.path.join(self.tmp, 'a.zip')
+        with open(target, 'w') as fh:
+            fh.write('vecchio')
+        with self.assertRaises(OSError):
+            repackage.create_package(target, [(os.path.join(self.tmp, 'manca'), 'manca')])
+        with open(target) as fh:
+            self.assertEqual(fh.read(), 'vecchio')
+        self.assertFalse(os.path.exists(target + '.part'))
+
+
 class TestUpgrades(Suite):
     def write_list(self):
         xml = os.path.join(self.src, 'update.xml')
@@ -292,6 +366,93 @@ class TestM5Window(Suite):
         self.assertIn('Bin/Demo/demo.exe', names)
         self.assertFalse(any(n.startswith('User/') for n in names))
         dlg.deleteLater()
+
+    def files_dialog(self, mode, target):
+        from py_portapack.ui.files_list import FilesListDialog
+        demo = self.install_demo()
+        entries = repackage.collect(demo, self.layout, mode, 'Demo')
+        dlg = FilesListDialog(self.ctx, self.win.lang, demo, mode, entries, self.win,
+                              save_dialog=lambda: target, name='Demo')
+        self.addCleanup(dlg.deleteLater)
+        return dlg
+
+    def run_remove(self, dlg, answer):
+        from PySide6.QtWidgets import QMessageBox
+        box = 'py_portapack.ui.files_list.QMessageBox.'
+        with mock.patch(box + 'warning', return_value=QMessageBox.StandardButton.Yes), \
+                mock.patch(box + 'question', return_value=answer) as ask, \
+                mock.patch(box + 'critical'), mock.patch(box + 'information'):
+            dlg.run()
+        return ask
+
+    def test_remove_asks_to_save_first(self):
+        from PySide6.QtWidgets import QMessageBox
+        B = QMessageBox.StandardButton
+        exe = os.path.join(self.layout.drive_dir, 'py-Demo.exe')
+        target = os.path.join(self.tmp, 'demo.zip')
+        dlg = self.files_dialog(repackage.REMOVE, target)
+        self.assertEqual(self.run_remove(dlg, B.Cancel).call_count, 1)
+        self.assertTrue(os.path.isfile(exe) and not dlg.removed)
+        # Salvataggio annullato o fallito: non si elimina nulla.
+        dlg.save_dialog = lambda: ''
+        self.run_remove(dlg, B.Yes)
+        self.assertTrue(os.path.isfile(exe) and not dlg.removed)
+        dlg.save_dialog = lambda: os.path.join(self.tmp, 'manca', 'demo.zip')
+        self.run_remove(dlg, B.Yes)
+        self.assertTrue(os.path.isfile(exe) and not dlg.removed and not dlg.busy)
+        # Pacchetto completo di Lib, anche con le cartelle utente preservate.
+        lib = os.path.join(self.layout.lib_dir, 'Demo')
+        os.makedirs(lib)
+        with open(os.path.join(lib, 'x.dll'), 'w') as fh:
+            fh.write('x')
+        with open(os.path.join(self.layout.drive_dir, 'py-Demo.ini'), 'a') as fh:
+            fh.write('[Functions]\nDirMove=$Lib$\\$AppName$|x\n')
+        dlg = self.files_dialog(repackage.REMOVE, target)
+        with open(os.path.join(self.layout.drive_dir, 'py-Demo.ini'), 'a') as fh:
+            fh.write('[Functions]\nDirMove=$Lib$\\$AppName$|x\n')
+        dlg.chk_preserve_user.setChecked(True)
+        self.run_remove(dlg, B.Yes)
+        self.assertTrue(dlg.removed)
+        with zipfile.ZipFile(target) as zf:
+            names = zf.namelist()
+        self.assertIn('Lib/Demo/x.dll', names)
+        self.assertIn('User/Demo/settings.ini', names)
+        self.assertFalse(os.path.exists(exe))
+        self.assertTrue(os.path.isfile(os.path.join(self.layout.user_root, 'Demo',
+                                                    'settings.ini')))
+
+    def test_remove_without_package(self):
+        from PySide6.QtWidgets import QMessageBox
+        dlg = self.files_dialog(repackage.REMOVE, '')
+        dlg.save_dialog = lambda: self.fail('non si deve salvare')
+        self.run_remove(dlg, QMessageBox.StandardButton.No)
+        self.assertTrue(dlg.removed)
+        self.assertFalse(os.path.exists(os.path.join(self.layout.bin_dir, 'Demo')))
+
+    def test_shared_folder_marked(self):
+        with open(os.path.join(self.layout.drive_dir, 'py-Demo_D.ini'), 'w') as fh:
+            fh.write('[Setup]\nAppName=Demo\n')
+        dlg = self.files_dialog(repackage.REMOVE, '')
+        node = dlg.nodes['\\bin\\demo']
+        self.assertIn('py-Demo_D', node.text(0))
+        self.assertIn('usata anche da', node.text(0))
+
+    def test_default_format_is_7z(self):
+        from py_portapack.ui.files_list import package_path
+        dlg = self.files_dialog(repackage.EXPORT, '')
+        with mock.patch('py_portapack.ui.files_list.QFileDialog.getSaveFileName',
+                        side_effect=lambda _w, _t, start, flt: (start, flt.split(';;')[0])) as ask:
+            self.assertRegex(dlg._ask_zip_name(), r'py-Demo_1\.0_\d{8}-\d{4}\.7z$')
+        self.assertTrue(ask.call_args[0][3].startswith('7-Zip (*.7z);;'))
+        self.assertEqual(package_path('C:\\a\\p.7z', 'p', '.zip'), 'C:\\a\\p.zip')
+        self.assertEqual(package_path('C:\\a\\p', 'p', '.7z'), 'C:\\a\\p.7z')
+        self.assertEqual(package_path('C:\\a\\mio.zip', 'p', '.7z'), 'C:\\a\\mio.zip')
+
+    def test_remove_action_without_expert_mode(self):
+        actions = [a.objectName() for a in self.win.tree_menu.actions()]
+        i = actions.index('tsmInstallSoftware')
+        self.assertEqual(actions[i + 1], 'tsmRemoveSwFiles')
+        self.assertEqual(self.win.act_remove_sw.text(), 'Rimuovi questo software')
 
     def test_upgrade_notices(self):
         demo = self.install_demo()

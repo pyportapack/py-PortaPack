@@ -68,6 +68,26 @@ Esistono due forme dello stesso menu:
 -------------
 
 ------
+2.1
+------
+[Add]
+Esporta software: pacchetti in formato .7z, più veloci e più piccoli (o .zip,
+a scelta), con versione, data e ora nel nome. 7-Zip è quello di py-7Zip; se
+non c'è il menu propone di scaricare 7zr.exe in Lib\7zip, altrimenti usa il
+7-Zip installato nel PC. Installa software accetta anche i .7z.
+"Rimuovi questo software" nel menu contestuale, accanto a Installa software:
+chiede se salvare prima un pacchetto completo e toglie anche le cartelle di
+Lib. Le cartelle usate da altri launcher restano senza spunta.
+Controlla aggiornamenti segnala anche le nuove versioni del menu.
+Nei pack l'icona della finestra e della tray è quella del pack, e la voce in
+fondo al menu ne porta il nome.
+[Chg]
+Il menu di ricerca della tray ha in cima la stessa riga del menu completo,
+con il nome e il tasto Esci. Il doppio clic sull'icona non serve più: la
+configurazione si apre dalla sua voce nel menu.
+Personal esiste solo a file unico; Giga ha anche HeidiSQL e WinHTTrack.
+
+------
 2.0
 ------
 [Mod]
