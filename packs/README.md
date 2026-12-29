@@ -18,6 +18,7 @@ se il pack li prevede, i programmi presi dai pacchetti di
 | **Standard** | i programmi di winPenPack 4.5.1 (stesso ordine e categorie), con KeePassXC al posto di KeePass-1 e Notepad++ al posto di SciTE, con EjectUSB, Cafe e MagicMailMonitor | dalla 1.0 |
 | **Giga** | Standard più SumatraPDF, VSCodium, OBS Studio, Kdenlive e Zen; dalla 2.0b1 anche Inkscape, dalla 2.1 HeidiSQL e WinHTTrack | dalla 1.0 |
 | **Forge** | gli strumenti per creare i py-Software: py-Python (con PyInstaller), VSCodium, WinMerge, 7-Zip, WinSCP, PuTTY, Git e RegShot | con il menu 2.0 |
+| **Web** | siti web in locale: py-LAMP (con Mailpit e Redis), Node.js, VSCodium, Notepad++, Git, HeidiSQL, WinMerge, Python, WinSCP, PuTTY, FileZilla, WinHTTrack, Firefox, Chromium, Gimp, Inkscape, JPEGView e 7-Zip | in arrivo, con py-LAMP 1.0 |
 
 In un pack vanno solo programmi completi: il pacchetto deve contenere il
 programma in `Bin\` o scaricarlo al primo avvio (`Download=true` in `build.ini`).
@@ -80,10 +81,13 @@ packs\build_pack.bat Giga
 | `--no-zip` | crea solo la cartella |
 | `--menu-package` | invece di un pack, il pacchetto del solo menu: `py-PortaPack_Menu_<versione>[_onedir]_win64.zip` con l'exe di `--menu`, il runtime se onedir e `ReadMe\` |
 | `--out DIR` | cartella di uscita, predefinita `py-PortaPack\` del progetto (senza progetto `dist\packs`) |
-| `--no-split` | non divide gli zip: senza opzioni, dalla 2.1, uno zip oltre 475 MiB viene diviso da solo anche in volumi in `<out>\split\` |
-| `--split [MIB]` | zip diviso in volumi di al massimo `MIB` MiB (predefiniti 475, sotto il limite di 476,8 MiB del caricamento web di SourceForge) in `<out>\split\`: `<nome>.z01`, `.z02`, …, `<nome>.zip`. Se lo zip intero del pack c'è già in `<out>` lo verifica e, se è integro, lo divide senza ricostruire il pack; altrimenti costruisce il pack e lo comprime direttamente in volumi, senza lo zip intero. I volumi vengono riletti e controllati (CRC) alla fine |
+| `--split [MIB]` | facoltativo: zip diviso in volumi di al massimo `MIB` MiB (predefiniti 475, sotto il limite di 476,8 MiB del caricamento web di SourceForge) in `<out>\split\`: `<nome>.z01`, `.z02`, …, `<nome>.zip`. Se lo zip intero del pack c'è già in `<out>` lo verifica e, se è integro, lo divide senza ricostruire il pack; altrimenti costruisce il pack e lo comprime direttamente in volumi, senza lo zip intero. I volumi vengono riletti e controllati (CRC) alla fine |
 
-I volumi si aprono con 7-Zip, WinRAR o WinZip, tutti nella stessa cartella,
+Senza `--split` il pack è un unico zip, riletto e controllato alla fine; oltre
+65.535 voci o 4 GiB è in formato zip64, che aprono anche Esplora file di
+Windows, 7-Zip, WinRAR e WinZip. La 2.1 divideva da sola gli zip oltre 475 MiB.
+
+I volumi di `--split` si aprono con 7-Zip, WinRAR o WinZip, tutti nella stessa cartella,
 aprendo il `.zip`; Esplora file di Windows non apre gli zip divisi.
 
 Il progetto è la cartella delle build fuori dal repository, `N:\py-PortaPack Project`
@@ -136,6 +140,7 @@ pack lists them, the programs taken from the
 | **Standard** | the winPenPack 4.5.1 programs (same order and categories), with KeePassXC instead of KeePass-1 and Notepad++ instead of SciTE, with EjectUSB, Cafe and MagicMailMonitor | since 1.0 |
 | **Giga** | Standard plus SumatraPDF, VSCodium, OBS Studio, Kdenlive and Zen; since 2.0b1 also Inkscape, since 2.1 HeidiSQL and WinHTTrack | since 1.0 |
 | **Forge** | the tools to create py-Software packages: py-Python (with PyInstaller), VSCodium, WinMerge, 7-Zip, WinSCP, PuTTY, Git and RegShot | with menu 2.0 |
+| **Web** | local web sites: py-LAMP (with Mailpit and Redis), Node.js, VSCodium, Notepad++, Git, HeidiSQL, WinMerge, Python, WinSCP, PuTTY, FileZilla, WinHTTrack, Firefox, Chromium, Gimp, Inkscape, JPEGView and 7-Zip | coming soon, with py-LAMP 1.0 |
 
 A pack only holds complete programs: the package must contain the program in
 `Bin\` or download it on first start (`Download=true` in `build.ini`).
@@ -179,12 +184,15 @@ with a warning; with the onedir build the name becomes
 `py-PortaPack_<Name>_<Version>_onedir_win64`), `--menu-package` (instead of a
 pack, the menu-only package `py-PortaPack_Menu_<version>[_onedir]_win64.zip`
 with the `--menu` exe, the runtime if onedir and `ReadMe\`), `--skip-missing`, `--no-zip`,
-`--out DIR` (default `py-PortaPack\` of the project, without it `dist\packs`), `--no-split` (since 2.1 a zip over 475 MiB is also split into volumes in `<out>\split\` by default; this turns it off), `--split [MIB]` (zip split into volumes
+`--out DIR` (default `py-PortaPack\` of the project, without it `dist\packs`), `--split [MIB]` (optional: zip split into volumes
 of at most `MIB` MiB, default 475, below SourceForge's 476.8 MiB web upload
 limit, in `<out>\split\`: `<name>.z01`, `.z02`, …, `<name>.zip`; if the full
 pack zip is already in `<out>` it is tested and, if sound, split without
 rebuilding the pack, otherwise the pack is built and compressed straight into
 volumes; open them with 7-Zip, WinRAR or WinZip, not with File Explorer).
+Without `--split` the pack is a single zip, read back and checked at the end; over
+65,535 entries or 4 GiB it uses zip64, which File Explorer, 7-Zip, WinRAR and
+WinZip can open.
 The result is the
 `py-PortaPack_<Name>_<Version>_win64\` folder and zip, with the Italian and
 English pack notes from `packs\ReadMe\` in `ReadMe\` next to the menu, as in

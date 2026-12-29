@@ -89,9 +89,12 @@ def dock_position(frame: QRect, area: QRect, percent: int) -> tuple[int, int] | 
 # frmSplashScreen
 # ----------------------------------------------------------------------
 class SplashScreen(QWidget):
-    """frmSplashScreen: appare e scompare sfumando."""
+    """frmSplashScreen: appare e scompare sfumando.
 
-    def __init__(self):
+    In un pack mostra la sua icona, senza pack quella di py-PortaPack; l'icona
+    scelta dall'utente per la tray (TrayIconPath) qui non conta."""
+
+    def __init__(self, pack_name: str = ''):
         super().__init__(None, Qt.WindowType.SplashScreen | Qt.WindowType.FramelessWindowHint
                          | Qt.WindowType.WindowStaysOnTopHint)
         self.setObjectName('frmSplashScreen')
@@ -103,7 +106,7 @@ class SplashScreen(QWidget):
         grid.setRowStretch(0, 268)
         grid.setRowStretch(1, 47)
         icon = QLabel()
-        icon.setPixmap(app_icon().pixmap(192, 192))
+        icon.setPixmap(app_icon(pack_name).pixmap(192, 192))
         icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         grid.addWidget(icon, 0, 0)
         title = QLabel(APP_NAME, objectName='ApplicationTitle')

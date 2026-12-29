@@ -81,6 +81,21 @@ class TestStartupForms(unittest.TestCase):
         finally:
             install_qt_translator(self.app, 'en')
 
+    def test_splash_icon(self):
+        """Nello splash l'icona del pack, o quella di py-PortaPack senza pack."""
+        from PySide6.QtWidgets import QLabel
+        from py_portapack.ui.icons import app_icon
+        from py_portapack.ui.startup import SplashScreen
+
+        def shown(pack):
+            splash = SplashScreen(pack)
+            return next(x for x in splash.findChildren(QLabel) if not x.pixmap().isNull()).pixmap().toImage()
+        plain = app_icon().pixmap(192, 192).toImage()
+        self.assertEqual(shown(''), plain)
+        for pack in ('Personal', 'Forge', 'Web'):
+            self.assertEqual(shown(pack), app_icon(pack).pixmap(192, 192).toImage())
+            self.assertNotEqual(shown(pack), plain)
+
     def test_splash_fades(self):
         from py_portapack.ui.startup import SplashScreen
         splash = SplashScreen()

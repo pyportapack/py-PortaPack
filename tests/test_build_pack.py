@@ -44,7 +44,7 @@ def write_ini(folder, text):
 class TestPackIni(unittest.TestCase):
     def test_repository_packs(self):
         packs = {p.name: p for p in bp.list_packs()}
-        self.assertEqual(sorted(packs), ['Essentials', 'Forge', 'Giga', 'Personal', 'Standard'])
+        self.assertEqual(sorted(packs), ['Essentials', 'Forge', 'Giga', 'Personal', 'Standard', 'Web'])
         forge = [n for n, _ in packs['Forge'].software]
         self.assertIn('py-Python', forge)
         self.assertIn('py-Git', forge)
@@ -396,19 +396,30 @@ class TestBuild(unittest.TestCase):
         with self.assertRaises(zip_split.SplitError):
             zip_split.verify_split(last)
 
-    def test_auto_split(self):
-        """2.1: i volumi escono da soli quando lo zip e' troppo grande."""
+    def test_single_zip_by_default(self):
+        """I volumi si fanno solo a richiesta; quelli vecchi si segnalano."""
         self.big_package()
         whole = os.path.join(self.out, 'py-PortaPack_Prova_9_win64.zip')
-        last = self.build(self.pack([('py-Zen', '')]), make_zip=True, auto_split=100_000)
-        self.assertEqual(last, os.path.join(self.out, 'split', 'py-PortaPack_Prova_9_win64.zip'))
-        self.assertGreaterEqual(len(self.volumes()), 4)
+        self.assertEqual(self.build(self.pack([('py-Zen', '')]), make_zip=True), whole)
+        self.assertFalse(os.path.exists(os.path.join(self.out, 'split')))
+        self.assertTrue(any('Zip integro' in m for m in self.logs))
+        self.build(self.pack([('py-Zen', '')]), split=100_000)
+        self.build(self.pack([('py-Zen', '')]), make_zip=True)
+        self.assertTrue(any('build precedente' in m for m in self.logs))
+
+    def test_split_zip64(self):
+        """Oltre 65535 voci anche i volumi usano i record zip64."""
+        os.makedirs(self.out, exist_ok=True)
+        whole = os.path.join(self.out, 'tante.zip')
+        with zipfile.ZipFile(whole, 'w') as zf:
+            for i in range(66_000):
+                zf.writestr(zipfile.ZipInfo(f'd/{i}'), b'x')
         with zipfile.ZipFile(whole) as zf:
-            self.assertEqual(zip_split.verify_split(last), len(zf.infolist()))
-        # Se lo zip basta, niente volumi (nemmeno quelli di prima).
-        self.assertEqual(self.build(self.pack([('py-Zen', '')]), make_zip=True,
-                                    auto_split=500_000_000), whole)
-        self.assertEqual(self.volumes(), [])
+            self.assertEqual(len(zf.infolist()), 66_000)
+        base = os.path.join(self.out, 'volumi')
+        for limit in (1_000_000, 20_000_000):
+            last = zip_split.split_zip(whole, base, limit)[-1]
+            self.assertEqual(zip_split.verify_split(last), 66_000)
 
     def test_personal_only_onefile(self):
         build = os.path.join(self.tmp.name, 'onedir')
@@ -419,7 +430,6 @@ class TestBuild(unittest.TestCase):
         self.assertEqual(bp.main(['Personal', '--menu', exe, '--out', self.out]), 1)
 
     def test_split_cli_options(self):
-        self.assertEqual(bp.main(['Personal', '--split', '--no-split', '--out', self.out]), 1)
         self.assertEqual(bp.main(['Personal', '--split', '--no-zip', '--out', self.out]), 1)
         self.assertEqual(bp.main(['Personal', '--split', '0', '--out', self.out]), 1)
 
