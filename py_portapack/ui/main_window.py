@@ -116,9 +116,8 @@ from .about_author import XCredits, XCreditsDialog
 from .icons import IconProvider, app_icon
 from .properties import CategoryDialog, GroupDialog, ProgramDialog
 from .startup import dock_position
-from .tray_search import (EXTRA_WIDTH, TRAY_TITLE, SearchPopup, fit_text, make_exit_button, max_menu_width,
-                          menu_header,
-                          style_tray_menu)
+from .tray_search import (EXTRA_WIDTH, TRAY_TITLE, SearchPopup, fit_text, make_config_buttons,
+                          make_exit_button, max_menu_width, menu_header, style_tray_menu)
 
 if TYPE_CHECKING:                       # pragma: no cover
     from ..app import AppContext
@@ -1668,17 +1667,24 @@ class MainWindow(QMainWindow):
         self.tray_exit_button = make_exit_button(
             m, exit_act.text(), lambda: (m.hide(), exit_act.trigger()))
         self.tray_exit_button.setObjectName('tsmNotifyExitButton')
-        exit_act.setDefaultWidget(menu_header(m, TRAY_TITLE, self.tray_exit_button))
+        # 2.1: configurazione e opzioni sono due tasti accanto a Esci, qui e nel
+        # menu di ricerca, al posto delle voci tsmNotifyConfig e tsmNotifyOptions.
+        config = (self.t('tsmNotifyConfig', 'Configuration'), lambda: self.do_show())
+        options = (self.t('tsmNotifyOptions', 'Options'), lambda: self.show_options())
+        self.tray_config_button, self.tray_options_button = make_config_buttons(
+            m, m.hide, config, options)
+        self.tray_config_button.setObjectName('tsmNotifyConfig')
+        self.tray_options_button.setObjectName('tsmNotifyOptions')
+        exit_act.setDefaultWidget(menu_header(m, TRAY_TITLE, self.tray_config_button,
+                                              self.tray_options_button, self.tray_exit_button))
         m.addAction(exit_act)
         m.addSeparator()
-        self.action('tsmNotifyConfig', 'Configuration', self.do_show, m)
         self.act_tray_check_upgrades = self.action(
             'tsmNotifyCheckUpgrades', self.t('tsmCheckUpgrades', 'Check Upgrades'),
             lambda: self.check_upgrades(manual=True), m)
         self.action('tsmNotifyGoWppSite', 'py-PortaPack Home',
                     lambda: self.ctx.shell.execute_explorer(self.options.wpp_home_page), m)
         m.addSeparator()
-        self.action('tsmNotifyOptions', 'Options', self.show_options, m)
         self.action('tsmNotifySaveList', 'Save list', self.save_list_clicked, m)
         self.tray_items_start = m.addSeparator()          # tsmStartItemsPlaceHolder
         self.tray_mru_start = m.addSeparator()            # tsmStartMRUPlaceHolder
@@ -1697,7 +1703,8 @@ class MainWindow(QMainWindow):
                                        self.icons.icon, self.execute_item,
                                        self.t('TabPageSearch', 'Search'),
                                        exit_text=self.t('tsmNotifyExit', 'Exit'),
-                                       on_exit=self.quit_app)
+                                       on_exit=self.quit_app, config=config,
+                                       options=options)
 
     def change_tray_icon(self) -> None:
         """NotifyIconController.ChangeIcon: TrayIconPath o l'icona del menu
@@ -1802,8 +1809,8 @@ class MainWindow(QMainWindow):
         """2.0b1: clic sinistro il menu (ActionClickLeft, ora 2 come
         predefinito), clic destro il menu di ricerca; agiscono subito.
 
-        2.1: la configurazione si apre dalla sua voce nel menu; il secondo di
-        due clic ravvicinati (ActivationReason.DoubleClick) non fa nulla.
+        2.1: la configurazione si apre dalla chiave inglese in cima ai due
+        menu; il secondo di due clic ravvicinati (ActivationReason.DoubleClick) non fa nulla.
         Con SwapTrayClicks il sinistro apre la ricerca e il destro il menu."""
         R = QSystemTrayIcon.ActivationReason
         if reason not in (R.Trigger, R.Context):

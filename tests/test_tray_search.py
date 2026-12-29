@@ -171,6 +171,31 @@ class TestTrayClicks(unittest.TestCase):
         self.assertEqual(quit_calls, [True, True])
         self.assertFalse(menu.isVisible())
 
+    def test_config_and_options_buttons(self):
+        """2.1: chiave inglese e cursori accanto a Esci, uguali nei due menu."""
+        opened = []
+        self.win.do_show = lambda: opened.append('config')
+        self.win.show_options = lambda: opened.append('options')
+        menu, popup = self.win.tray_menu, self.win.tray_search
+        rows = ((menu, self.win.tray_config_button, self.win.tray_options_button,
+                 self.win.tray_exit_button, menu.popup),
+                (popup, popup.config_button, popup.options_button, popup.exit_button,
+                 popup.open_at))
+        for window, config, options, exit_button, show in rows:
+            self.assertEqual([config.toolTip(), options.toolTip()], ['Configurazione', 'Opzioni'])
+            for button, what in ((config, 'config'), (options, 'options')):
+                show(QPoint(100, 100))
+                self.app.processEvents()
+                self.assertLess(config.x(), options.x())
+                self.assertLess(options.x(), exit_button.x())
+                self.assertEqual(button.y(), exit_button.y())
+                self.assertFalse(button.icon().isNull())
+                button.click()
+                self.assertFalse(window.isVisible())
+                self.app.processEvents()
+                self.assertEqual(opened.pop(), what)
+                self.assertEqual(opened, [])
+
     def test_menus_same_width(self):
         """2.0b4: il menu completo e' largo come il menu di ricerca."""
         from py_portapack.ui.tray_search import max_menu_width

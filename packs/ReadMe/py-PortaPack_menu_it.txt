@@ -83,8 +83,9 @@ Nei pack l'icona della finestra e della tray è quella del pack, e la voce in
 fondo al menu ne porta il nome.
 [Chg]
 Il menu di ricerca della tray ha in cima la stessa riga del menu completo,
-con il nome e il tasto Esci. Il doppio clic sull'icona non serve più: la
-configurazione si apre dalla sua voce nel menu.
+con il nome e il tasto Esci. Accanto a Esci, nei due menu, la chiave inglese
+apre la configurazione e i cursori le opzioni: sostituiscono le due voci del
+menu completo e il doppio clic sull'icona.
 Personal esiste solo a file unico; Giga ha anche HeidiSQL e WinHTTrack.
 
 ------

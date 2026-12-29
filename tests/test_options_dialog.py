@@ -212,8 +212,10 @@ class TestOptionsDialog(unittest.TestCase):
         names = [a.objectName() for a in self.win.tree_menu.actions()]
         self.assertIn('tsmOptions', names)
         self.assertLess(names.index('tsmSaveList'), names.index('tsmOptions'))
+        # 2.1: nella tray le opzioni sono un tasto della riga in cima.
         tray = [a.objectName() for a in self.win.tray_menu.actions()]
-        self.assertIn('tsmNotifyOptions', tray)
+        self.assertNotIn('tsmNotifyOptions', tray)
+        self.assertNotIn('tsmNotifyConfig', tray)
 
 
 if __name__ == '__main__':

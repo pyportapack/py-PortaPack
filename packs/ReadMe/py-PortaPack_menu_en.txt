@@ -82,8 +82,9 @@ In the packs the window and tray icon is the pack's own, and the item at the
 bottom of the menu carries its name.
 [Chg]
 The tray search menu has the same top row as the full menu, with the name and
-the Exit button. Double-clicking the icon is no longer needed: the
-configuration opens from its menu item.
+the Exit button. Next to Exit, in both menus, the wrench opens the
+configuration and the sliders the options: they replace the two items of the
+full menu and the double click on the icon.
 Personal comes only as a single file; Giga also has HeidiSQL and WinHTTrack.
 
 ------
