@@ -15,25 +15,26 @@
 
 Ogni programma si avvia da una sua cartella, anche su una chiavetta USB, e tiene
 lì impostazioni, profilo e dati, senza installazione. I launcher `py-<Nome>.exe`
-sono compilati con py-Launch, clone Python di X-Launcher 1.5.4;
-py-PortaPack Menu, clone Python del menu di winPenPack, li raccoglie e li avvia;
+sono compilati con py-Launch, nato come clone Python di X-Launcher 1.5.4;
+py-PortaPack Menu, nato come clone Python del menu di winPenPack, li raccoglie e
+li avvia;
 py-MultiPack avvia insieme più suite tenute una accanto all'altra.
 
 *Each program starts from its own folder, even on a USB stick, and keeps its
 settings, profile and data there, without installation. The `py-<Name>.exe`
-launchers are built with py-Launch, a Python clone of X-Launcher 1.5.4;
-py-PortaPack Menu, a Python clone of the winPenPack menu, gathers and starts
-them; py-MultiPack starts several side-by-side suites together.*
+launchers are built with py-Launch, which started as a Python clone of X-Launcher
+1.5.4; py-PortaPack Menu, which started as a Python clone of the winPenPack
+menu, gathers and starts them; py-MultiPack starts several side-by-side suites together.*
 
-> py-Launch e py-PortaPack sono cloni Python indipendenti di X-Launcher e del
-> menu di winPenPack (winPenPack Net Menu), basati sul lavoro del progetto
+> py-Launch e py-PortaPack nascono come cloni Python indipendenti di X-Launcher e
+> del menu di winPenPack (winPenPack Net Menu), basati sul lavoro del progetto
 > [winPenPack](http://www.winpenpack.com/) (Danilo Leggieri, Gabriele
 > Tittonel, Roberto Bragaglia e winPenPack Development Team). Non sono prodotti
 > ufficiali di winPenPack. Di Daniele Lolli (UncleDan) feat. Claude Code,
 > verificato con test automatici.
 >
-> *py-Launch and py-PortaPack are independent Python clones of X-Launcher and
-> of the winPenPack menu (winPenPack Net Menu), based on the work of the
+> *py-Launch and py-PortaPack started as independent Python clones of X-Launcher
+> and of the winPenPack menu (winPenPack Net Menu), based on the work of the
 > winPenPack project. They are not official winPenPack products. By Daniele
 > Lolli (UncleDan) feat. Claude Code, checked with automated tests.*
 
@@ -41,9 +42,9 @@ them; py-MultiPack starts several side-by-side suites together.*
 
 **py-PortaPack** — *Your portable software suite, powered by Python.*
 La suite portabile: struttura delle cartelle, pacchetti e py-PortaPack Menu,
-clone Python del menu di winPenPack (winPenPack Net Menu).
-*The portable suite: folder layout, packages and py-PortaPack Menu, a Python
-clone of the winPenPack menu (winPenPack Net Menu).*
+nato come clone Python del menu di winPenPack (winPenPack Net Menu).
+*The portable suite: folder layout, packages and py-PortaPack Menu,
+which started as a Python clone of the winPenPack menu (winPenPack Net Menu).*
 
 [Italiano](#italiano) · [English](#english)
 
@@ -53,7 +54,7 @@ clone of the winPenPack menu (winPenPack Net Menu).*
 
 ### Stato
 
-py-PortaPack Menu è il clone Python del menu di winPenPack: lo stesso menu ad
+py-PortaPack Menu nasce come clone Python del menu di winPenPack: lo stesso menu ad
 albero, con icona nella tray, per cercare e avviare i programmi portatili. La
 **2.0** è la versione stabile attuale, con i pack Personal, Essentials, Standard, Giga e Forge: si scarica da
 [SourceForge](https://sourceforge.net/projects/py-portapack/files/py-PortaPack/)
@@ -80,7 +81,7 @@ avvia `py-<Nome>.exe`.
 | `packs/` | i pack della suite: [`build_pack.bat`](packs/README.md), una cartella con `pack.ini` per ogni pack (Personal, Essentials, Standard, Giga, Forge) e `ReadMe/`, le note messe accanto al menu |
 | `sourceforge/` | `README.md` della cartella principale dei file su SourceForge e `description.md`, i testi da incollare nella descrizione del progetto |
 | `tests/` | test automatici (`python -m unittest`) |
-| `icon/`, `alternative-icons/` | icona del progetto (azzurro_py-PortaPack) e icone alternative; `viola_pack` è l'icona generale dei pack e ogni pack ha la sua, con la lettera e un colore ispirato al nome (`rosa_pack_Personal`, `menta_pack_Essentials`, `kraft_pack_Standard`, `lime_pack_Giga`, `antracite_pack_Forge`), per sito, documentazione, `autorun.inf` e la voce delle informazioni del pack nel menu |
+| `icon/`, `alternative-icons/` | icona del progetto (azzurro_py-PortaPack) e icone alternative; `viola_pack` è l'icona generale dei pack e ogni pack ha la sua, con la lettera e un colore ispirato al nome (`rosa_pack_Personal`, `menta_pack_Essentials`, `kraft_pack_Standard`, `lime_pack_Giga`, `antracite_pack_Forge`; `petrolio_pack_W` è per un pack futuro), per sito, documentazione, `autorun.inf` e la voce delle informazioni del pack nel menu |
 
 Compatibilità con winPenPack: stessi formati di file dell'originale (il menu
 XML viene riscritto identico byte per byte); accanto all'exe si usa
@@ -137,7 +138,7 @@ feat. Claude Code.
 
 ### Status
 
-py-PortaPack Menu is the Python clone of the winPenPack menu: the same tree
+py-PortaPack Menu started as a Python clone of the winPenPack menu: the same tree
 menu, with a tray icon, to search and start the portable programs.
 **2.0** is the current stable release, with the Personal, Essentials, Standard, Giga and Forge packs: the data
 model (M1) is done, the main window (M2) has the tree, launching, tray, recent
@@ -160,7 +161,7 @@ extract it and run `py-<Name>.exe`.
 | `packs/` | the suite packs: [`build_pack.bat`](packs/README.md), one folder with a `pack.ini` per pack (Personal, Essentials, Standard, Giga, Forge) and `ReadMe/`, the notes placed next to the menu |
 | `sourceforge/` | the `README.md` of the SourceForge files root and `description.md`, the texts to paste into the project description |
 | `tests/` | automated tests (`python -m unittest`) |
-| `icon/`, `alternative-icons/` | project icon (azzurro_py-PortaPack) and alternative icons; `viola_pack` is the general pack icon and each pack has its own, with its letter and a colour inspired by its name (`rosa_pack_Personal`, `menta_pack_Essentials`, `kraft_pack_Standard`, `lime_pack_Giga`, `antracite_pack_Forge`), for the site, the documentation, `autorun.inf` and the pack info entry of the menu |
+| `icon/`, `alternative-icons/` | project icon (azzurro_py-PortaPack) and alternative icons; `viola_pack` is the general pack icon and each pack has its own, with its letter and a colour inspired by its name (`rosa_pack_Personal`, `menta_pack_Essentials`, `kraft_pack_Standard`, `lime_pack_Giga`, `antracite_pack_Forge`; `petrolio_pack_W` is for a future pack), for the site, the documentation, `autorun.inf` and the pack info entry of the menu |
 
 winPenPack compatibility: same file formats as the original (the menu XML is
 written back byte for byte); next to the executable `py-PortaPack\` is used if

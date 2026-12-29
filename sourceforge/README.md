@@ -17,25 +17,26 @@
 
 Ogni programma si avvia da una sua cartella, anche su una chiavetta USB, e tiene
 lì impostazioni, profilo e dati, senza installazione. I launcher `py-<Nome>.exe`
-sono compilati con py-Launch, clone Python di X-Launcher 1.5.4;
-py-PortaPack Menu, clone Python del menu di winPenPack, li raccoglie e li avvia;
+sono compilati con py-Launch, nato come clone Python di X-Launcher 1.5.4;
+py-PortaPack Menu, nato come clone Python del menu di winPenPack, li raccoglie e
+li avvia;
 py-MultiPack avvia insieme più suite tenute una accanto all'altra.
 
 *Each program starts from its own folder, even on a USB stick, and keeps its
 settings, profile and data there, without installation. The `py-<Name>.exe`
-launchers are built with py-Launch, a Python clone of X-Launcher 1.5.4;
-py-PortaPack Menu, a Python clone of the winPenPack menu, gathers and starts
-them; py-MultiPack starts several side-by-side suites together.*
+launchers are built with py-Launch, which started as a Python clone of X-Launcher
+1.5.4; py-PortaPack Menu, which started as a Python clone of the winPenPack
+menu, gathers and starts them; py-MultiPack starts several side-by-side suites together.*
 
-> py-Launch e py-PortaPack sono cloni Python indipendenti di X-Launcher e del
-> menu di winPenPack (winPenPack Net Menu), basati sul lavoro del progetto
+> py-Launch e py-PortaPack nascono come cloni Python indipendenti di X-Launcher e
+> del menu di winPenPack (winPenPack Net Menu), basati sul lavoro del progetto
 > [winPenPack](http://www.winpenpack.com/) (Danilo Leggieri, Gabriele
 > Tittonel, Roberto Bragaglia e winPenPack Development Team). Non sono prodotti
 > ufficiali di winPenPack. Di Daniele Lolli (UncleDan) feat. Claude Code,
 > verificato con test automatici.
 >
-> *py-Launch and py-PortaPack are independent Python clones of X-Launcher and
-> of the winPenPack menu (winPenPack Net Menu), based on the work of the
+> *py-Launch and py-PortaPack started as independent Python clones of X-Launcher
+> and of the winPenPack menu (winPenPack Net Menu), based on the work of the
 > winPenPack project. They are not official winPenPack products. By Daniele
 > Lolli (UncleDan) feat. Claude Code, checked with automated tests.*
 
