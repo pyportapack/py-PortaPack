@@ -6,10 +6,11 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 try:
     os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtCore import QPoint, QRect, QSize, Qt
     from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 except ImportError:                     # pragma: no cover
     QApplication = None
@@ -110,6 +111,26 @@ class TestTrayClicks(unittest.TestCase):
         self.assertTrue(self.win.tray_menu.isVisible())
         self.assertFalse(self.win.tray_search.isVisible())
         self.assertEqual(shown, [])
+        self.win.tray_menu.hide()
+
+    def test_menus_stay_above_the_taskbar(self):
+        """I menu restano nell'area libera, anche aperti dall'angolo in basso."""
+        from py_portapack.ui import main_window, tray_search
+        area = QRect(0, 0, 1920, 1032)
+        screen = mock.Mock()
+        screen.availableGeometry.return_value = area
+        size = QSize(380, 600)
+        with mock.patch.object(tray_search, 'QGuiApplication') as app:
+            app.screenAt.return_value = screen
+            for x, y in ((10, 10), (1620, 954), (1919, 1079), (900, 500)):
+                rect = QRect(tray_search.popup_position(QPoint(x, y), size), size)
+                self.assertTrue(area.contains(rect), (x, y, rect))
+        self.win.options.action_click_left = ACTION_CLICK_SHOW_MENU
+        with mock.patch.object(main_window, 'popup_position',
+                               return_value=QPoint(7, 9)) as position:
+            self.win.tray_activated(QSystemTrayIcon.ActivationReason.Trigger)
+        self.assertEqual(self.win.tray_menu.pos(), QPoint(7, 9))
+        position.assert_called_once()
         self.win.tray_menu.hide()
 
     def test_swap_clicks(self):

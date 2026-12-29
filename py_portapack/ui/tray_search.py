@@ -210,6 +210,20 @@ def max_menu_width(widget: QWidget | None = None, pos: QPoint | None = None) -> 
     return max(MIN_WIDTH, int(width * MAX_SCREEN_FRACTION))
 
 
+def popup_position(anchor: QPoint, size: QSize) -> QPoint:
+    """Come un menu: sopra/sinistra del cursore se in basso a destra non c'e'
+    posto. Resta nell'area libera dello schermo, senza finire sotto la barra
+    delle applicazioni."""
+    screen = QGuiApplication.screenAt(anchor) or QGuiApplication.primaryScreen()
+    area = screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
+    x, y = anchor.x(), anchor.y()
+    if x + size.width() > area.right():
+        x = max(area.left(), x - size.width())
+    if y + size.height() > area.bottom():
+        y = max(area.top(), min(y, area.bottom() + 1) - size.height())
+    return QPoint(x, y)
+
+
 def fit_text(text: str, metrics: QFontMetrics, max_text_width: int) -> str:
     """Il testo intero se ci sta, altrimenti accorciato con '...' in fondo."""
     if metrics.horizontalAdvance(text) <= max_text_width:
@@ -363,15 +377,7 @@ class SearchPopup(QFrame):
             self.move(self._position(QSize(width, height)))
 
     def _position(self, size: QSize) -> QPoint:
-        """Come un menu: sopra/sinistra del cursore se in basso a destra non c'e' posto."""
-        screen = QGuiApplication.screenAt(self.anchor) or QGuiApplication.primaryScreen()
-        area = screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
-        x, y = self.anchor.x(), self.anchor.y()
-        if x + size.width() > area.right():
-            x = max(area.left(), x - size.width())
-        if y + size.height() > area.bottom():
-            y = max(area.top(), y - size.height())
-        return QPoint(x, y)
+        return popup_position(self.anchor, size)
 
     # --------------------------------------------------------------
     def move_selection(self, key) -> None:

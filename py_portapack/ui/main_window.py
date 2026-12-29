@@ -117,7 +117,8 @@ from .icons import IconProvider, app_icon
 from .properties import CategoryDialog, GroupDialog, ProgramDialog
 from .startup import dock_position
 from .tray_search import (EXTRA_WIDTH, TRAY_TITLE, SearchPopup, fit_text, make_config_buttons,
-                          make_exit_button, max_menu_width, menu_header, style_tray_menu)
+                          make_exit_button, max_menu_width, menu_header, popup_position,
+                          style_tray_menu)
 
 if TYPE_CHECKING:                       # pragma: no cover
     from ..app import AppContext
@@ -1826,7 +1827,8 @@ class MainWindow(QMainWindow):
     def tray_left_click(self) -> None:
         action = self.options.action_click_left
         if action == ACTION_CLICK_SHOW_MENU:
-            self.tray_menu.popup(QCursor.pos())
+            # 2.1: QMenu da solo puo' finire sotto la barra delle applicazioni.
+            self.tray_menu.popup(popup_position(QCursor.pos(), self.tray_menu.sizeHint()))
         elif action == ACTION_CLICK_SHOW_WINDOW:
             self.do_show()
 
