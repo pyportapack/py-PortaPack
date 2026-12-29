@@ -12,8 +12,8 @@ Regole del formato (APPNOTE 8.5): il primo volume inizia con la firma
 finale non vengono spezzati tra volumi (i dati compressi si'); nella
 directory centrale ogni voce porta il numero del volume e lo scostamento,
 relativo a quel volume, della propria intestazione locale; il record finale
-sta tutto nell'ultimo volume. Niente zip64: al massimo 65535 voci e file
-sotto i 4 GiB, come i pack attuali.
+sta tutto nell'ultimo volume. Oltre 65535 voci prima del record finale ci sono
+quelli zip64 (4.3.14 e 4.3.15); i singoli file restano sotto i 4 GiB.
 """
 from __future__ import annotations
 
@@ -33,6 +33,10 @@ END_SIG = b'PK\x05\x06'
 LOCAL_FMT = '<4s2B4HL2L2H'              # 30 byte
 CENTRAL_FMT = '<4s4B4HL2L5H2L'          # 46 byte
 END_FMT = '<4s4H2LH'                    # 22 byte
+END64_SIG = b'PK\x06\x06'
+LOC64_SIG = b'PK\x06\x07'
+END64_FMT = '<4sQ2H2L4Q'                # 56 byte
+LOC64_FMT = '<4sLQL'                    # 20 byte
 CHUNK = 8 << 20
 
 
@@ -149,8 +153,6 @@ class _Writer:
             zi.external_attr, offset) + name + extra + zi.comment)
 
     def close(self) -> list[str]:
-        if len(self.central) > 0xFFFF:
-            raise SplitError(f'{len(self.central)} voci: oltre 65535 servirebbe zip64')
         vol = self.vol
         if self.central:
             vol.keep_together(len(self.central[0]))
@@ -162,11 +164,20 @@ class _Writer:
             vol.write(rec)
             cd_size += len(rec)
             on_disk += 1
-        vol.keep_together(struct.calcsize(END_FMT))
+        total = len(self.central)
+        zip64 = total >= 0xFFFF
+        size64 = struct.calcsize(END64_FMT)
+        vol.keep_together(struct.calcsize(END_FMT)
+                          + (size64 + struct.calcsize(LOC64_FMT) if zip64 else 0))
         if vol.pos == 0:
             on_disk = 0
-        vol.write(struct.pack(END_FMT, END_SIG, vol.disk, cd_disk, on_disk,
-                              len(self.central), cd_size, cd_offset, 0))
+        if zip64:
+            offset64 = vol.pos
+            vol.write(struct.pack(END64_FMT, END64_SIG, size64 - 12, 45, 45, vol.disk, cd_disk,
+                                  on_disk, total, cd_size, cd_offset))
+            vol.write(struct.pack(LOC64_FMT, LOC64_SIG, vol.disk, offset64, vol.disk + 1))
+        vol.write(struct.pack(END_FMT, END_SIG, vol.disk, cd_disk, min(on_disk, 0xFFFF),
+                              min(total, 0xFFFF), cd_size, cd_offset, 0))
         return vol.close()
 
 
@@ -261,6 +272,16 @@ def verify_split(zip_path: str) -> int:
         raise SplitError(f'{zip_path}: record finale non trovato')
     (_, last, cd_disk, _, total, cd_size, cd_offset, _) = struct.unpack(
         END_FMT, tail[pos:pos + 22])
+    if total == 0xFFFF:
+        loc = tail[pos - 20:pos] if pos >= 20 else b''
+        if loc[:4] != LOC64_SIG:
+            raise SplitError(f'{zip_path}: record zip64 non trovato')
+        with open(zip_path, 'rb') as f:
+            f.seek(struct.unpack(LOC64_FMT, loc)[2])
+            rec = f.read(struct.calcsize(END64_FMT))
+        if rec[:4] != END64_SIG:
+            raise SplitError(f'{zip_path}: record zip64 non valido')
+        total = struct.unpack(END64_FMT, rec)[7]
     names = volume_names(base, last + 1)
     missing = [n for n in names if not os.path.isfile(n)]
     if missing:

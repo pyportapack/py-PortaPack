@@ -84,6 +84,7 @@ PACK_ICONS = {
     'standard': 'kraft_pack_Standard.ico',
     'giga': 'lime_pack_Giga.ico',
     'forge': 'antracite_pack_Forge.ico',
+    'web': 'petrolio_pack_Web.ico',
 }
 PACK_ICON_DEFAULT = 'viola_pack.ico'
 
