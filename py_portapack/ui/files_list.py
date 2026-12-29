@@ -110,7 +110,7 @@ class FilesListDialog(QDialog):
         self.log = QListWidget()
         self.log.setUniformItemSizes(True)
         self.pending: list[str] = []
-        self.done = 0
+        self.files_done = 0
         self.refreshed = 0.0
         layout.addWidget(self.log, 1)
         status = QHBoxLayout()
@@ -225,7 +225,7 @@ class FilesListDialog(QDialog):
 
     def _file_done(self, text: str) -> None:
         """Un file fatto: riga e avanzamento si mostrano a gruppi."""
-        self.done += 1
+        self.files_done += 1
         self.pending.append(text.replace('\n', ' '))
         if time.monotonic() - self.refreshed >= REFRESH_SECONDS:
             self._refresh()
@@ -234,8 +234,8 @@ class FilesListDialog(QDialog):
         self.log.addItems(self.pending)
         self.pending.clear()
         self.log.setCurrentRow(self.log.count() - 1)
-        if self.done:
-            self.progress.setValue(self.done)
+        if self.files_done:
+            self.progress.setValue(self.files_done)
         QApplication.processEvents()
         self.refreshed = time.monotonic()
 
@@ -325,7 +325,7 @@ class FilesListDialog(QDialog):
                                        self.chk_save_property.isChecked(), temp, url)
             self.progress.setMaximum(max(1, len(pairs)))
             self.progress.setValue(0)
-            self.done = 0
+            self.files_done = 0
             self._say(msg('MSG_START_ZIPPING_FILES', 'Zipping files...'))
 
             def step(f, name):
@@ -386,7 +386,7 @@ class FilesListDialog(QDialog):
         self._busy(True)
         self.progress.setMaximum(max(1, len(files)))
         self.progress.setValue(0)
-        self.done = 0
+        self.files_done = 0
         self._say(msg('MSG_START_DELETING_FILES', 'Deleting files...'))
 
         def step(f):

@@ -431,6 +431,9 @@ class TestM5Window(Suite):
         # Le righe mostrate a gruppi ci sono tutte e la barra arriva in fondo.
         self.assertEqual(dlg.log.count(), dlg.progress.maximum() + 2)
         self.assertEqual(dlg.progress.value(), dlg.progress.maximum())
+        dlg.show()
+        dlg.btn_cancel.click()                    # alla fine la finestra si chiude
+        self.assertFalse(dlg.isVisible())
 
     def test_shared_folder_marked(self):
         with open(os.path.join(self.layout.drive_dir, 'py-Demo_D.ini'), 'w') as fh:
