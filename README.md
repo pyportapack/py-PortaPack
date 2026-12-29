@@ -58,11 +58,11 @@ which started as a Python clone of the winPenPack menu (winPenPack Net Menu).*
 
 py-PortaPack Menu nasce come clone Python del menu di winPenPack: lo stesso menu ad
 albero, con icona nella tray, per cercare e avviare i programmi portatili. La
-**2.1** è la versione stabile attuale, con i pack Personal, Essentials, Standard, Giga e Forge: si scarica da
+**2.1.1** è la versione stabile attuale, con i pack Personal, Essentials, Standard, Giga e Forge (Web è in arrivo): si scarica da
 [SourceForge](https://sourceforge.net/projects/py-portapack/files/py-PortaPack/)
 o dalle [release di GitHub](https://github.com/pyportapack/py-PortaPack/releases)
-(`py-PortaPack_Menu_2.1_win64.zip`, oppure `_onedir_` se l'avvio dalla
-chiavetta è lento); i pack sono in `py-PortaPack/<Pack>/<versione>/`.
+(`py-PortaPack_Menu_2.1.1_win64.zip`, oppure `_onedir_` se l'avvio dalla
+chiavetta è lento); i pack sono in `py-PortaPack/<Pack>/<versione>/`, ognuno in un unico zip.
 
 | Fase | Contenuto | Stato |
 |---|---|---|
@@ -142,14 +142,14 @@ feat. Claude Code.
 
 py-PortaPack Menu started as a Python clone of the winPenPack menu: the same tree
 menu, with a tray icon, to search and start the portable programs.
-**2.1** is the current stable release, with the Personal, Essentials, Standard, Giga and Forge packs: the data
+**2.1.1** is the current stable release, with the Personal, Essentials, Standard, Giga and Forge packs (Web is coming soon): the data
 model (M1) is done, the main window (M2) has the tree, launching, tray, recent
 items, search, editing, properties, icons and the Options window, and global
 HotKeys, virtual drives (subst) and automatic runs now work. Download it from
 [SourceForge](https://sourceforge.net/projects/py-portapack/files/py-PortaPack/)
 or the [GitHub releases](https://github.com/pyportapack/py-PortaPack/releases)
-(`py-PortaPack_Menu_2.1_win64.zip`, or `_onedir_` if starting from the USB
-stick is slow); the packs are in `py-PortaPack/<Pack>/<version>/`.
+(`py-PortaPack_Menu_2.1.1_win64.zip`, or `_onedir_` if starting from the USB
+stick is slow); the packs are in `py-PortaPack/<Pack>/<version>/`, each as a single zip.
 
 In the meantime each program can be used on its own: download the package
 from [SourceForge](https://sourceforge.net/projects/py-portapack/files/),

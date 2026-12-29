@@ -56,7 +56,7 @@ Sito: https://pyportapack.github.io/ · Codice: https://github.com/pyportapack
 
 | Cartella | Contenuto |
 |---|---|
-| `py-PortaPack/` | il menu e la suite: `py-PortaPack_Menu_<versione>_win64.zip` e i sorgenti `py-PortaPack_<versione>.source.zip` (fino alla 1.0 direttamente qui). Dalla 2.0 una cartella per pacchetto e versione: per esempio `Menu/2.1/` (solo il menu; `_onedir_` se l'avvio dalla chiavetta è lento) e i pack `Personal/2.1/`, `Essentials/2.1/`, `Standard/2.1/`, `Giga/2.1/`, `Forge/2.1/` |
+| `py-PortaPack/` | il menu e la suite: `py-PortaPack_Menu_<versione>_win64.zip` e i sorgenti `py-PortaPack_<versione>.source.zip` (fino alla 1.0 direttamente qui). Dalla 2.0 una cartella per pacchetto e versione: per esempio `Menu/2.1.1/` (solo il menu; `_onedir_` se l'avvio dalla chiavetta è lento) e i pack `Personal/2.1.1/`, `Essentials/2.1.1/`, `Standard/2.1.1/`, `Giga/2.1.1/`, `Forge/2.1.1/`, ognuno in un unico zip. Il pack Web è in arrivo |
 | `py-Software/` | una cartella per programma (per esempio `py-VideoLAN/`), con i pacchetti dei launcher; `update.xml.zip` è l'elenco letto dal controllo aggiornamenti del menu |
 | `py-Launch/` | il launcher `py-Launch_<versione>.zip` e i suoi sorgenti |
 | `py-MultiPack/` | `py-MultiPack_<versione>.zip`, per avviare insieme più suite, e i sorgenti |
@@ -100,7 +100,7 @@ Site: https://pyportapack.github.io/ · Code: https://github.com/pyportapack
 
 | Folder | Contents |
 |---|---|
-| `py-PortaPack/` | the menu and the suite: `py-PortaPack_Menu_<version>_win64.zip` and the source `py-PortaPack_<version>.source.zip` (up to 1.0 directly here). Since 2.0 one folder per package and version: for example `Menu/2.1/` (the menu only; `_onedir_` if starting from the USB stick is slow) and the packs `Personal/2.1/`, `Essentials/2.1/`, `Standard/2.1/`, `Giga/2.1/`, `Forge/2.1/` |
+| `py-PortaPack/` | the menu and the suite: `py-PortaPack_Menu_<version>_win64.zip` and the source `py-PortaPack_<version>.source.zip` (up to 1.0 directly here). Since 2.0 one folder per package and version: for example `Menu/2.1.1/` (the menu only; `_onedir_` if starting from the USB stick is slow) and the packs `Personal/2.1.1/`, `Essentials/2.1.1/`, `Standard/2.1.1/`, `Giga/2.1.1/`, `Forge/2.1.1/`, each as a single zip. The Web pack is coming soon |
 | `py-Software/` | one folder per program (for example `py-VideoLAN/`) with the launcher packages; `update.xml.zip` is the list read by the menu's update check |
 | `py-Launch/` | the launcher `py-Launch_<version>.zip` and its source |
 | `py-MultiPack/` | `py-MultiPack_<version>.zip`, to start several suites together, and its source |

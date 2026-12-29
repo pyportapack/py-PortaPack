@@ -68,6 +68,15 @@ Esistono due forme dello stesso menu:
 -------------
 
 ------
+2.1.1
+------
+[Add]
+Nei pack anche la schermata di avvio mostra l'icona del pack, qualunque sia
+l'icona scelta per la tray.
+[Chg]
+Ogni pack è un unico zip, che si apre anche con Esplora file.
+
+------
 2.1
 ------
 [Add]

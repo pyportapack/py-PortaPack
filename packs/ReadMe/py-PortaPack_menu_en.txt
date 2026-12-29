@@ -67,6 +67,15 @@ The same menu comes in two forms:
 ------------
 
 ------
+2.1.1
+------
+[Add]
+In the packs the splash screen shows the pack's own icon too, whatever icon is
+chosen for the tray.
+[Chg]
+Each pack is a single zip, which File Explorer can open too.
+
+------
 2.1
 ------
 [Add]
