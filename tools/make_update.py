@@ -82,6 +82,7 @@ CATEGORIES = {
     'py-JPEGView': ('Grafica', 'Visualizzatori di immagini'),
     'py-KeePass-1': ('Sicurezza', 'Gestione password'),
     'py-Kdenlive': ('Multimedia', 'Editor video'),
+    'py-LAMP': ('Sviluppo/Web', 'Server web'),
     'py-Lazarus': ('Sviluppo/Web', 'Ambienti di sviluppo'),
     'py-LibreOffice': ('Ufficio', 'Suite per ufficio'),
     'py-Lightscreen': ('Utility', 'Cattura screenshot/Attività desktop'),
