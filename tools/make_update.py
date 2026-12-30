@@ -90,6 +90,7 @@ CATEGORIES = {
     'py-MagicMailMonitor': ('Internet', 'E-mail client/E-mail monitor'),
     'py-MameCommander': ('Giochi', 'Emulatori'),
     'py-MPC-HC': ('Multimedia', 'Lettori multimediali'),
+    'py-NodeJS': ('Sviluppo/Web', 'Ambienti di sviluppo'),
     'py-Notepad++': ('Sviluppo/Web', 'Editor testuali/esadecimali'),
     'py-OBS-Studio': ('Multimedia', 'Registrazione video'),
     'py-PuTTY': ('Internet', 'Controllo remoto'),
